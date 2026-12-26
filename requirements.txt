@@ -1,0 +1,15 @@
+anthropic
+boto3
+duckdb
+huggingface_hub
+matplotlib
+numpy
+openai
+pandas
+pyarrow
+pymupdf
+pytest
+python-docx
+rapidfuzz
+requests
+tiktoken

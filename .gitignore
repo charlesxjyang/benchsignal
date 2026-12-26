@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.local
+.ipynb_checkpoints/
+.pytest_cache/
+.DS_Store
+
+# downloads, caches and run records
+/data/
+*.log
+instrument_dataset/v1/run*_state/
+instrument_dataset/eval/spend_ledger.jsonl
