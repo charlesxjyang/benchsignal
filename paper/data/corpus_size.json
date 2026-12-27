@@ -1,0 +1,15 @@
+{
+ "read_on": "2026-12-27",
+ "filter": "type:article,has_pdf_url:true,primary_topic.domain.id:domains/1|domains/3|domains/4,primary_topic.field.id:!fields/26,primary_topic.field.id:!fields/17,primary_topic.field.id:!fields/29,primary_topic.field.id:!fields/36",
+ "articles_by_year": {
+  "2018": 1208080,
+  "2019": 1321109,
+  "2020": 1542094,
+  "2021": 1657025,
+  "2022": 1762609,
+  "2023": 1879140,
+  "2024": 1991099,
+  "2025": 2198196,
+  "2026": 2304886
+ }
+}

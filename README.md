@@ -4,11 +4,11 @@ BenchSignal is a dataset of the scientific instruments used in published researc
 which paper. Language models read the full text of open-access articles and list every instrument, with a supporting
 quote for each.
 
-This repository holds the code that builds the dataset and the mapping of vendor and instrument names. A paper is in
-preparation; the code for its analysis, figures and tables is not here yet.
+This repository holds the code that builds the dataset, the mapping of vendor and instrument names, and the analysis for a
+paper in preparation.
 
-- **Dataset:** [`charlesxjyang/benchsignal`](https://huggingface.co/datasets/charlesxjyang/benchsignal) on Hugging Face.
-  It is private for now.
+- **Dataset:** [huggingface.co/datasets/charlesxjyang/benchsignal](https://huggingface.co/datasets/charlesxjyang/benchsignal)
+  (private for now)
 - **Website:** [benchsignal.com](https://benchsignal.com/)
 
 ## What is in v0.1
@@ -82,6 +82,18 @@ Before you compare groups:
 | `instrument_dataset/eval/` | Test set, model comparison, scoring and the spending limit |
 | `processing/`, `vendor_mapping_dict.json`, `instrument_mapping_dict.json` | Standard vendor and instrument names |
 | `scripts/build_taxonomy.py` | Extends the name dictionaries with new spellings |
+| `paper/analysis/` | The paper's analysis: numbers, tables and figures |
+
+## Reproduce the analysis
+
+With access to the dataset, this computes every number, table and figure in the paper. No language model is called.
+
+```bash
+python -m paper.analysis.prepare --data data/hf --cache data/paper_cache --download
+python -m paper.analysis.build --data data/hf --cache data/paper_cache
+```
+
+[`paper/README.md`](paper/README.md) has the details.
 
 ## Recreate the dataset
 
