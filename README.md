@@ -7,8 +7,7 @@ quote for each.
 This repository holds the code that builds the dataset, the mapping of vendor and instrument names, and the analysis for a
 paper in preparation.
 
-- **Dataset:** [huggingface.co/datasets/charlesxjyang/benchsignal](https://huggingface.co/datasets/charlesxjyang/benchsignal)
-  (private for now)
+- **Dataset:** [huggingface.co/datasets/charlesxjyang/openbench](https://huggingface.co/datasets/charlesxjyang/openbench)
 - **Website:** [benchsignal.com](https://benchsignal.com/)
 
 ## What is in v0.1
@@ -39,7 +38,7 @@ columns are described in
 pip install -r requirements.txt
 ```
 
-While the dataset is private, log in first with `hf auth login`. Run this from the root of the repository. It counts
+Run this from the root of the repository. It counts
 papers per vendor in the first ten of 123 shards:
 
 ```python
@@ -47,7 +46,7 @@ import duckdb
 from huggingface_hub import snapshot_download
 from processing.taxonomy import Taxonomy
 
-path = snapshot_download("charlesxjyang/benchsignal", repo_type="dataset", revision="v0.1",
+path = snapshot_download("charlesxjyang/openbench", repo_type="dataset", revision="v0.1",
                          allow_patterns="data/2026/shard=000*/mentions.parquet")
 used = duckdb.sql(f"""
     select distinct work_id, entity_kind, instrument_type, vendor_as_written
@@ -86,7 +85,7 @@ Before you compare groups:
 
 ## Reproduce the analysis
 
-With access to the dataset, this computes every number, table and figure in the paper. No language model is called.
+This downloads the dataset and computes every number, table and figure in the paper. No language model is called.
 
 ```bash
 python -m paper.analysis.prepare --data data/hf --cache data/paper_cache --download

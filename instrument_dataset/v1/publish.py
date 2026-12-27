@@ -39,7 +39,7 @@ from processing.taxonomy import Taxonomy
 
 logger = logging.getLogger(__name__)
 
-DATASET_NAME = "benchsignal"  # on Hugging Face
+DATASET_NAME = "openbench"  # on Hugging Face
 
 SCORED_KINDS = {"instrument", "instrument_accessory"}
 ROLE_RANK = {"used_in_this_work": 0, "subject_of_study": 1, "simulated_or_designed": 2, "referenced_from_other_work": 3}

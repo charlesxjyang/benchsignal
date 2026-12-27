@@ -124,5 +124,5 @@ def test_repo_id_points_auto_at_the_published_dataset():
     from instrument_dataset.v1.publish import dataset_id
 
     api = SimpleNamespace(whoami=lambda: {"name": "someone"})
-    assert dataset_id(api, "auto") == "someone/benchsignal"
+    assert dataset_id(api, "auto") == "someone/openbench"
     assert dataset_id(api, "other/name") == "other/name"

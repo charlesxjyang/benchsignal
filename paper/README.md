@@ -4,8 +4,8 @@ This code computes every number, table and figure in the paper, which is in prep
 
 ## Run
 
-Needs `pip install -r requirements.txt` and read access to the
-[dataset](https://huggingface.co/datasets/charlesxjyang/benchsignal). No language model is called. From the root of the repository:
+Needs `pip install -r requirements.txt` and the
+[dataset](https://huggingface.co/datasets/charlesxjyang/openbench). No language model is called. From the root of the repository:
 
 ```bash
 python -m paper.analysis.prepare --data data/hf --cache data/paper_cache --download
