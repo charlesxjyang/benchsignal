@@ -1,5 +1,3 @@
-<p align="center"><img src="assets/benchsignal_word.png" width="240" alt="BenchSignal"></p>
-
 # BenchSignal
 
 BenchSignal is a dataset of the scientific instruments used in published research: what was used, who made it, and in
@@ -7,7 +5,7 @@ which paper. Language models read the full text of open-access articles and list
 quote for each.
 
 This repository holds the code that builds the dataset and the mapping of vendor and instrument names. A paper is in
-preparation.
+preparation; the code for its analysis, figures and tables is not here yet.
 
 - **Dataset:** [`charlesxjyang/benchsignal`](https://huggingface.co/datasets/charlesxjyang/benchsignal) on Hugging Face.
   It is private for now.
@@ -85,18 +83,33 @@ Before you compare groups:
 | `processing/`, `vendor_mapping_dict.json`, `instrument_mapping_dict.json` | Standard vendor and instrument names |
 | `scripts/build_taxonomy.py` | Extends the name dictionaries with new spellings |
 
-## Run the pipeline
+## Recreate the dataset
 
-The 2026 run is finished. The same commands build another year, with `PIPELINE_RUN_YEAR` set:
+The code covers every step: listing articles, downloading full text, extraction, checks, merging and publishing. You supply
+your own keys as environment variables. This repository contains none.
+
+| Variable | Needed for |
+|---|---|
+| `OPENALEX_API_KEY` | Listing articles (free) |
+| `PIPELINE_ANTHROPIC_API_KEY` | Extraction with Claude Haiku 5.5, the default |
+| `OPENAI_API_KEY` | Extraction with GPT-6 Luna, when `PIPELINE_RUN_CONFIG=luna_med_std` |
+| `PIPELINE_BUDGET_USD` | The most you allow the pipeline to spend. The default is 0, so nothing is submitted until you set it |
 
 ```bash
 python -m instrument_dataset.v1.run2026 enumerate   # list the articles
-python -m instrument_dataset.v1.run2026 run         # download, extract, check and upload, one shard at a time
+python -m instrument_dataset.v1.run2026 run         # download, extract and check, one shard at a time
 python -m instrument_dataset.v1.run2026 status
 ```
 
-**`run` spends money:** 2026 cost about $3,500 in API fees. It needs `PIPELINE_ANTHROPIC_API_KEY`, or `OPENAI_API_KEY` with
-`PIPELINE_RUN_CONFIG=luna_med_std`. It submits nothing until you set `PIPELINE_BUDGET_USD`, and stops when that amount is spent.
+**`run` spends money:** 2026 cost about $3,500 in API fees. It stops when the budget is spent and can be restarted. Results stay
+on your machine unless you add `--hf-repo <user>/<name>`, which uploads them to a private Hugging Face dataset (log in first
+with `hf auth login`). Set `PIPELINE_RUN_YEAR` to build another year.
+
+Version 0.1 was built in three passes. Haiku read shards 0 to 67 and Luna the rest. `run2026 topup` then added articles that
+OpenAlex had indexed late, and `instrument_dataset/v1/refusals.py` gave Luna the papers that Haiku had refused.
+
+A new run will be close to version 0.1 but not identical: OpenAlex and publishers' sites change, and language models do not
+answer the same way twice. The exact list of articles behind version 0.1 is in the dataset's `raw/2026/` tables.
 
 ## Tests
 
