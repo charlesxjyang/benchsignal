@@ -16,7 +16,7 @@ import duckdb
 from paper.analysis.definitions import address_country, is_krios, tem_kind
 from processing.taxonomy import Taxonomy
 
-REPO_ID = "charlesxjyang/openbench"
+REPO_ID = "charlesxjyang/benchsignal"
 REVISION = "f47bc4a23fb0ab57242c125c7d84b087b31d7c55"
 EXCLUDED = ("Mathematics", "Computer Science", "Nursing", "Health Professions")
 USED = "entity_kind in ('instrument','instrument_accessory') and usage_role = 'used_in_this_work'"

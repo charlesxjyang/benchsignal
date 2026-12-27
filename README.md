@@ -1,13 +1,13 @@
 # BenchSignal
 
-BenchSignal is a dataset of the scientific instruments used in published research: what was used, who made it, and in
+BenchSignal-26 is a dataset of the scientific instruments used in published research: what was used, who made it, and in
 which paper. Language models read the full text of open-access articles and list every instrument, with a supporting
 quote for each.
 
 This repository holds the code that builds the dataset, the mapping of vendor and instrument names, and the analysis for a
 paper in preparation.
 
-- **Dataset:** [huggingface.co/datasets/charlesxjyang/openbench](https://huggingface.co/datasets/charlesxjyang/openbench)
+- **Dataset:** [huggingface.co/datasets/charlesxjyang/benchsignal](https://huggingface.co/datasets/charlesxjyang/benchsignal)
 - **Website:** [benchsignal.com](https://benchsignal.com/)
 
 ## What is in v0.1
@@ -46,7 +46,7 @@ import duckdb
 from huggingface_hub import snapshot_download
 from processing.taxonomy import Taxonomy
 
-path = snapshot_download("charlesxjyang/openbench", repo_type="dataset", revision="v0.1",
+path = snapshot_download("charlesxjyang/benchsignal", repo_type="dataset", revision="v0.1",
                          allow_patterns="data/2026/shard=000*/mentions.parquet")
 used = duckdb.sql(f"""
     select distinct work_id, entity_kind, instrument_type, vendor_as_written
