@@ -2,7 +2,6 @@ anthropic
 boto3
 duckdb
 huggingface_hub
-matplotlib
 numpy
 openai
 pandas

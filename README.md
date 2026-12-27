@@ -6,11 +6,11 @@ BenchSignal is a dataset of the scientific instruments used in published researc
 which paper. Language models read the full text of open-access articles and list every instrument, with a supporting
 quote for each.
 
-This repository holds the code that builds the dataset, the mapping of vendor and instrument names, and the paper.
+This repository holds the code that builds the dataset and the mapping of vendor and instrument names. A paper is in
+preparation.
 
-- **Paper:** [`paper/main.pdf`](paper/main.pdf)
 - **Dataset:** [`charlesxjyang/benchsignal`](https://huggingface.co/datasets/charlesxjyang/benchsignal) on Hugging Face.
-  It is private until the paper is released.
+  It is private for now.
 - **Website:** [benchsignal.com](https://benchsignal.com/)
 
 ## What is in v0.1
@@ -32,7 +32,7 @@ health sciences. Mathematics, computer science, nursing and health professions a
   (`usage_role`), the quote that supports it (`evidence`), and which language model read the paper (`model`).
 
 `raw/2026/` has the tables before duplicates are merged, including articles whose full text could not be read. All
-columns are described in Appendix C of the paper and in
+columns are described in
 [`DATASET_SCHEMA.md`](instrument_dataset/v1/DATASET_SCHEMA.md).
 
 ## Use the data
@@ -72,7 +72,7 @@ Before you compare groups:
 - **Two language models read the papers.** Claude Haiku 5.5 and GPT-6 Luna agree closely on items that name a vendor, but
   Luna lists more items without one. Check a comparison within each `model`.
 - **Accuracy is measured against a stronger model, not against people.** On items that name a vendor, precision is 0.93
-  for Haiku and 0.90 for Luna, and recall is 0.86 and 0.90 (Appendix A of the paper).
+  for Haiku and 0.90 for Luna, and recall is 0.86 and 0.90.
 - **One year of data shows differences between groups, not trends.**
 
 ## Repository
@@ -84,19 +84,6 @@ Before you compare groups:
 | `instrument_dataset/eval/` | Test set, model comparison, scoring and the spending limit |
 | `processing/`, `vendor_mapping_dict.json`, `instrument_mapping_dict.json` | Standard vendor and instrument names |
 | `scripts/build_taxonomy.py` | Extends the name dictionaries with new spellings |
-| `paper/` | The paper, and the analysis that writes its numbers, tables and figures |
-
-## Rebuild the paper
-
-This needs a LaTeX installation with `latexmk` and access to the dataset. No language model is called.
-
-```bash
-python -m paper.analysis.prepare --data data/hf --cache data/paper_cache --download
-python -m paper.analysis.build --data data/hf --cache data/paper_cache
-cd paper && latexmk -pdf main.tex
-```
-
-[`paper/README.md`](paper/README.md) has the details.
 
 ## Run the pipeline
 
