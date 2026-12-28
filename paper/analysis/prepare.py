@@ -17,7 +17,9 @@ from paper.analysis.definitions import address_country, is_krios, tem_kind
 from processing.taxonomy import Taxonomy
 
 REPO_ID = "charlesxjyang/benchsignal"
-REVISION = "f47bc4a23fb0ab57242c125c7d84b087b31d7c55"
+REVISION = "bd9e234aecce579ee205aabc5b1f138da19a2727"
+FIRST_TOPUP = 96  # 2026 shards from this one on hold works that OpenAlex indexed after the first listing
+RUNS = {2025: "'december'", 2026: f"case when cast(shard as int) < {FIRST_TOPUP} then 'first' else 'second' end"}
 EXCLUDED = ("Mathematics", "Computer Science", "Nursing", "Health Professions")
 USED = "entity_kind in ('instrument','instrument_accessory') and usage_role = 'used_in_this_work'"
 
@@ -28,18 +30,23 @@ def download(data: Path) -> None:
 
 
 def connect(data: Path) -> duckdb.DuckDBPyConnection:
+    """Views m0, p0 and w0 over every released year. Shard numbers restart in each year, so `draw` says which listing a row
+    comes from: 'first' and 'second' for 2026, 'december' for December 2025."""
     con = duckdb.connect()
     con.execute("SET enable_progress_bar=false")
-    for view, path in [("m0", "data/2026/*/mentions"), ("p0", "data/2026/*/papers"), ("w0", "raw/2026/*/works")]:
-        con.execute(f"create view {view} as select * from read_parquet('{data}/{path}.parquet', union_by_name=true)")
+    for view, top, name in [("m0", "data", "mentions"), ("p0", "data", "papers"), ("w0", "raw", "works")]:
+        con.execute(f"create view {view} as " + " union all by name ".join(
+            f"select *, {draw} as draw from read_parquet('{data}/{top}/{year}/*/{name}.parquet', union_by_name=true)" for year, draw in RUNS.items()))
     return con
 
 
 def prepare(data: Path, cache: Path) -> None:
     cache.mkdir(parents=True, exist_ok=True)
     con, tax = connect(data), Taxonomy.from_repo()
+    repeated = con.execute("select count(*) - count(distinct work_id) from w0").fetchall()[0][0]
+    assert not repeated, f"{repeated} works are listed twice"
     con.execute(f"""copy (select work_id, first_author_country fc, countries, field, source, document_type, language, license,
-        n_used_instruments nu, model extractor, publication_date, cast(shard as int) shard from p0 where status='ok') to '{cache}/papers.parquet' (format parquet)""")
+        n_used_instruments nu, model extractor, publication_date, draw, cast(shard as int) shard from p0 where status='ok') to '{cache}/papers.parquet' (format parquet)""")
 
     pairs = con.execute(f"select instrument_type t, vendor_as_written v, count(*) n from m0 where {USED} group by 1, 2").df()
     pairs["t"], pairs["v"] = pairs.t.astype(object).where(pairs.t.notna(), None), pairs.v.astype(object).where(pairs.v.notna(), None)

@@ -17,7 +17,7 @@ HAIKU, LUNA = "claude-haiku-5-5", "gpt-6-luna"
 PRODUCT_NAMED = ("bioanalyzer", "extracellular flux analyzer")  # classes that are one company's product name
 COMPUTING = ("GPU", "computer", "workstation", "server", "microcontroller", "smartphone", "tablet", "tablet computer", "laptop", "CPU",
              "single-board computer", "desktop computer", "personal computer", "laptop computer", "high-performance computing cluster")
-FIRST_LUNA, FIRST_TOPUP = 68, 96  # Haiku read shards 0-67 and Luna 68-95; every later shard holds late-indexed works, all read by Luna
+FIRST_LUNA = 68  # in the first draw Haiku read shards 0-67 and Luna the rest; Luna read all of the later draws
 MIN_CLASS = 1000       # vendor-naming papers a class needs before its concentration is reported
 HOME_MIN, HOME_SHARE = 20, 0.4
 LIFE_SCIENCES = ("Medicine", "Biochemistry, Genetics and Molecular Biology", "Immunology and Microbiology", "Neuroscience", "Veterinary",
@@ -26,9 +26,9 @@ LIFE_SCIENCES = ("Medicine", "Biochemistry, Genetics and Molecular Biology", "Im
 
 def add_split(con: duckdb.DuckDBPyConnection) -> None:
     """Tables ps, us, pcs and cvs: only papers whose extractor was set by the shard number, which is unrelated to their content.
-    That leaves out the top-up and the papers Haiku refused, which Luna read later."""
-    con.execute(f"""create table ps as select * from p where (shard < {FIRST_LUNA} and extractor = '{HAIKU}')
-                    or (shard >= {FIRST_LUNA} and shard < {FIRST_TOPUP} and extractor = '{LUNA}')""")
+    That leaves out the later draws and the papers Haiku refused, which Luna read."""
+    con.execute(f"""create table ps as select * from p where draw = 'first'
+                    and extractor = case when shard < {FIRST_LUNA} then '{HAIKU}' else '{LUNA}' end""")
     for name in ("u", "pc", "cv"):
         con.execute(f"create table {name}s as select * from {name} where work_id in (select work_id from ps)")
 
@@ -59,7 +59,7 @@ def corpus(t: Tables) -> dict:
         count(*) filter (acquisition_error='robots_disallowed') robots, count(*) filter (acquisition_error='not_a_pdf') notpdf
         from w0 where field not in ('{ex}')""").df().iloc[0]
     haiku = t.raw.execute(f"""select count(*) n, count(*) filter (status='refusal') refused, count(*) filter (model='{LUNA}') redone
-        from p0 where cast(shard as int) < {FIRST_LUNA}""").df().iloc[0]
+        from p0 where draw = 'first' and cast(shard as int) < {FIRST_LUNA}""").df().iloc[0]
     m = t.raw.execute("""select count(*) n, avg(evidence_verified::int) ev, sum(len(merged_mention_indexes)-1) merged,
         count(*) filter (entity_kind='software') software, count(*) filter (entity_kind='consumable_or_kit') kits,
         count(*) filter (entity_kind='facility_or_service') facilities from m0""").df().iloc[0]
@@ -77,11 +77,10 @@ def corpus(t: Tables) -> dict:
 
 
 def listings(t: Tables) -> pd.DataFrame:
-    """The first listing and the top-up ("second"): share of works with full text, and share of extracted papers without a country."""
+    """By draw (first, second, december): share of works with full text, and share of extracted papers without a country."""
     ex = "', '".join(EXCLUDED)
-    side = f"case when cast(shard as int) < {FIRST_TOPUP} then 'first' else 'second' end"
-    a = t.raw.execute(f"select {side} listing, avg(acquired::int) ft from w0 where field not in ('{ex}') group by 1").df().set_index("listing")
-    return a.join(t.q(f"select {side} listing, count(*) papers, avg((fc is null)::int) nocountry from p group by 1").set_index("listing"))
+    a = t.raw.execute(f"select draw, count(*) listed, avg(acquired::int) ft from w0 where field not in ('{ex}') group by 1").df().set_index("draw")
+    return a.join(t.q("select draw, count(*) papers, avg((fc is null)::int) nocountry from p group by 1").set_index("draw"))
 
 
 def by_field(t: Tables) -> pd.DataFrame:
@@ -117,7 +116,7 @@ def extractor_balance(t: Tables) -> pd.DataFrame:
 
 
 def luna_share(t: Tables, col: str, min_papers: int = 5000) -> pd.Series:
-    """Share of each group's papers that Luna read. Groups differ because the top-up, all read by Luna, is spread unevenly."""
+    """Share of each group's papers that Luna read. Groups differ because the later draws, all read by Luna, are spread unevenly."""
     return t.q(f"select {col} k, avg((extractor='{LUNA}')::int) s from p where {col} is not null group by 1 having count(*) >= {min_papers}").set_index("k").s
 
 
@@ -348,12 +347,6 @@ def articles_in_years(by_year: dict, first: int, last: int) -> int:
 def costs(t: Tables) -> pd.DataFrame:
     return t.raw.execute("""select model, sum(batch_cost_usd) usd, count(*) n, avg(input_tokens) tin, avg(output_tokens) tout
         from p0 where status='ok' group by 1""").df().set_index("model")
-
-
-def failures(t: Tables, top: int = 8) -> pd.DataFrame:
-    ex = "', '".join(EXCLUDED)
-    return t.raw.execute(f"""select acquisition_error e, count(*) n, count(*)*1.0/sum(count(*)) over () share from w0
-        where not acquired and field not in ('{ex}') group by 1 order by 2 desc limit {top}""").df()
 
 
 def evaluation(path: Path) -> dict:

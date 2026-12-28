@@ -15,7 +15,8 @@ INK, INK2, GRID, MUTED = "#191919", "#666666", "#e4e4e4", "#b4b4b4"
 RAMP = LinearSegmentedColormap.from_list("blue", ["#ffffff", "#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"])
 NAME = {"US": "United States", "CN": "China", "GB": "United Kingdom", "DE": "Germany", "JP": "Japan", "FR": "France", "KR": "South Korea",
         "CH": "Switzerland", "ES": "Spain", "NL": "Netherlands", "AU": "Australia", "IT": "Italy", "IN": "India", "ID": "Indonesia",
-        "BR": "Brazil", "TR": "Türkiye", "RU": "Russia", "CA": "Canada", "elsewhere": "All other countries"}
+        "BR": "Brazil", "TR": "Türkiye", "RU": "Russia", "CA": "Canada", "elsewhere": "All other countries",
+        "SE": "Sweden", "TW": "Taiwan", "AT": "Austria", "BE": "Belgium", "DK": "Denmark", "IL": "Israel", "SG": "Singapore", "PL": "Poland", "IR": "Iran", "FI": "Finland", "CZ": "Czechia", "EG": "Egypt", "SA": "Saudi Arabia", "PK": "Pakistan"}
 plt.rcParams.update({
     "font.family": "sans-serif", "font.sans-serif": ["Liberation Sans", "Arial", "Helvetica", "DejaVu Sans"], "font.size": 8,
     "axes.titlesize": 8.5, "axes.titleweight": "bold", "axes.titlelocation": "left", "axes.labelcolor": INK2, "axes.labelsize": 8,
@@ -140,7 +141,7 @@ def regions(split, out: Path) -> None:
     """UV-Vis spectrophotometers: whose makers laboratories in Asia-Pacific and EMEA name."""
     fig, ax = plt.subplots(figsize=(5.6, 1.45))
     order, y, left = ["APAC", "EMEA"], np.array([1, 0]), np.zeros(2)
-    for key, color, lab in [("JP", ORANGE, "Japanese makers"), ("US", BLUE, "US makers"), ("other", BAR, "Other makers")]:
+    for key, color, lab in [("JP", ORANGE, "Japanese makers"), ("US", BLUE, "U.S. makers"), ("other", BAR, "Other makers")]:
         v = 100 * split.loc[order, key].values
         ax.barh(y, v, left=left, height=0.62, color=color, edgecolor="white", lw=1.6, label=lab)
         for yi, x0, vi in zip(y, left, v):

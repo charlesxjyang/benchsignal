@@ -7,6 +7,7 @@ import pytest
 
 from paper.analysis.compute import HAIKU, LUNA, abroad, add_split, articles_in_years, biomedical, cryo_by_area, cryo_by_country, maker_split, us_japan_classes
 from paper.analysis.definitions import address_country, is_cryo_em, is_krios, market_region, tem_kind
+from paper.analysis.prepare import connect
 from paper.analysis.stats import hhi, mix_adjusted_share, log_rr_ci, share_table, standardised_rr, weighted_rr, wilson
 
 
@@ -161,11 +162,23 @@ def test_articles_in_years_includes_both_ends():
 
 def test_split_keeps_only_papers_whose_extractor_was_set_by_the_shard():
     con = duckdb.connect()
-    p = pd.DataFrame([("a", 0, HAIKU), ("b", 67, HAIKU), ("refused", 5, LUNA), ("c", 68, LUNA), ("d", 95, LUNA), ("top-up", 96, LUNA)],
-                     columns=["work_id", "shard", "extractor"])
+    p = pd.DataFrame([("a", 0, HAIKU, "first"), ("b", 67, HAIKU, "first"), ("refused", 5, LUNA, "first"), ("c", 68, LUNA, "first"),
+                      ("d", 95, LUNA, "first"), ("top-up", 96, LUNA, "second"), ("other year", 70, LUNA, "december")],
+                     columns=["work_id", "shard", "extractor", "draw"])
     con.register("p", p)
     for name in ("u", "pc", "cv"):
         con.execute(f"create view {name} as select work_id, extractor from p")
     add_split(con)
     for name in ("ps", "us", "pcs", "cvs"):
         assert {r[0] for r in con.execute(f"select work_id from {name}").fetchall()} == {"a", "b", "c", "d"}
+
+
+def test_connect_reads_every_year_and_labels_the_draw(tmp_path):
+    for year, shard, work in [(2026, 0, "first"), (2026, 96, "second"), (2025, 0, "december")]:
+        for top, name in [("data", "mentions"), ("data", "papers"), ("raw", "works")]:
+            d = tmp_path / top / str(year) / f"shard={shard:04d}"
+            d.mkdir(parents=True, exist_ok=True)
+            pd.DataFrame({"work_id": [work]}).to_parquet(d / f"{name}.parquet")
+    con = connect(tmp_path)
+    for view in ("m0", "p0", "w0"):
+        assert sorted(con.execute(f"select work_id, draw from {view}").fetchall()) == [(x, x) for x in ("december", "first", "second")]

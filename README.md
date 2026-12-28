@@ -10,25 +10,26 @@ paper in preparation.
 - **Dataset:** [huggingface.co/datasets/charlesxjyang/benchsignal](https://huggingface.co/datasets/charlesxjyang/benchsignal)
 - **Website:** [benchsignal.com](https://benchsignal.com/)
 
-## What is in v0.1
+## What is in v0.2
 
-Version 0.1 covers articles published in 2026 and listed in [OpenAlex](https://openalex.org/), in the physical, life and
-health sciences. Mathematics, computer science, nursing and health professions are left out.
+Version 0.2 covers articles published from December 1, 2025 to December 1, 2026 and listed in
+[OpenAlex](https://openalex.org/), in the physical, life and health sciences. Mathematics, computer science, nursing and
+health professions are left out. Version 0.1 had the articles of 2026 only.
 
 | | |
 |---|---:|
-| Articles in scope | 2.24 million |
-| Articles read in full text | 1,616,197 (72.1%) |
-| Mentions of instruments, software and facilities | 10.21 million |
-| Instruments and accessories the authors used themselves | 4.79 million |
+| Articles in scope | 2.48 million |
+| Articles read in full text | 1,786,948 (72.1%) |
+| Mentions of instruments, software and facilities | 11.43 million |
+| Instruments and accessories the authors used themselves | 5.36 million |
 
-`data/2026/` has two tables, joined by `work_id`:
+`data/<year>/` has two tables, joined by `work_id`:
 
 - **`papers`:** one row per article, with its field, journal, countries, institutions and funders.
 - **`mentions`:** one row per item in an article, with its type, vendor and model as printed, whether the authors used it
   (`usage_role`), the quote that supports it (`evidence`), and which language model read the paper (`model`).
 
-`raw/2026/` has the tables before duplicates are merged, including articles whose full text could not be read. All
+`raw/<year>/` has the tables before duplicates are merged, including articles whose full text could not be read. All
 columns are described in
 [`DATASET_SCHEMA.md`](instrument_dataset/v1/DATASET_SCHEMA.md).
 
@@ -39,14 +40,14 @@ pip install -r requirements.txt
 ```
 
 Run this from the root of the repository. It counts
-papers per vendor in the first ten of 123 shards:
+papers per vendor in the first ten of 136 shards:
 
 ```python
 import duckdb
 from huggingface_hub import snapshot_download
 from processing.taxonomy import Taxonomy
 
-path = snapshot_download("charlesxjyang/benchsignal", repo_type="dataset", revision="v0.1",
+path = snapshot_download("charlesxjyang/benchsignal", repo_type="dataset", revision="v0.2",
                          allow_patterns="data/2026/shard=000*/mentions.parquet")
 used = duckdb.sql(f"""
     select distinct work_id, entity_kind, instrument_type, vendor_as_written
@@ -55,7 +56,7 @@ used = duckdb.sql(f"""
       and usage_role = 'used_in_this_work' and vendor_as_written is not null
 """).df()
 
-# Version 0.1 has names as printed. This adds one standard name per vendor and per instrument class.
+# The tables have names as printed. This adds one standard name per vendor and per instrument class.
 names = Taxonomy.from_repo()
 used = used.join(used.apply(lambda r: names.values(r.entity_kind, r.instrument_type, r.vendor_as_written),
                             axis=1, result_type="expand"))
@@ -65,7 +66,7 @@ print(used.groupby("vendor").work_id.nunique().nlargest(10))
 Before you compare groups:
 
 - **Count vendors only on items the authors used and that name a vendor**, as above. Authors leave the vendor out for
-  59.2% of the items they used.
+  59.9% of the items they used.
 - **Two language models read the papers.** Claude Haiku 5.5 and GPT-6 Luna agree closely on items that name a vendor, but
   Luna lists more items without one. Check a comparison within each `model`.
 - **Accuracy is measured against a stronger model, not against people.** On items that name a vendor, precision is 0.93
@@ -112,15 +113,18 @@ python -m instrument_dataset.v1.run2026 run         # download, extract and chec
 python -m instrument_dataset.v1.run2026 status
 ```
 
-**`run` spends money:** 2026 cost about $3,500 in API fees. It stops when the budget is spent and can be restarted. Results stay
+**`run` spends money:** the dataset cost about $3,500 in API fees. It stops when the budget is spent and can be restarted. Results stay
 on your machine unless you add `--hf-repo <user>/<name>`, which uploads them to a private Hugging Face dataset (log in first
-with `hf auth login`). Set `PIPELINE_RUN_YEAR` to build another year.
+with `hf auth login`). Set `PIPELINE_RUN_YEAR` to build another year, and `PIPELINE_RUN_MONTHS` to
+limit it to some months.
 
-Version 0.1 was built in three passes. Haiku read shards 0 to 67 and Luna the rest. `run2026 topup` then added articles that
-OpenAlex had indexed late, and `instrument_dataset/v1/refusals.py` gave Luna the papers that Haiku had refused.
+The articles of 2026 were read in three passes. Haiku read shards 0 to 67 and Luna the rest. `run2026 topup` then added
+articles that OpenAlex had indexed late, and `instrument_dataset/v1/refusals.py` gave Luna the papers that Haiku had refused.
+The articles of December 2025 were a separate run on Luna (`PIPELINE_RUN_YEAR=2025 PIPELINE_RUN_MONTHS=12
+PIPELINE_RUN_SHARDS=13`), which `instrument_dataset/v1/release.py` added to the dataset.
 
-A new run will be close to version 0.1 but not identical: OpenAlex and publishers' sites change, and language models do not
-answer the same way twice. The exact list of articles behind version 0.1 is in the dataset's `raw/2026/` tables.
+A new run will be close to the released data but not identical: OpenAlex and publishers' sites change, and language models do not
+answer the same way twice. The exact list of articles is in the dataset's `raw/` tables.
 
 ## Tests
 

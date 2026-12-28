@@ -1,8 +1,8 @@
-# BenchSignal-26 v0.1: tables and columns
+# BenchSignal-26 v0.2: tables and columns
 
 ## Scope
 
-- OpenAlex works of type `article`, published in 2026, with a PDF link.
+- OpenAlex works of type `article`, published from December 1, 2025 to December 1, 2026, with a PDF link.
 - Primary topic in the Physical, Life or Health Sciences, without Mathematics, Computer Science, Nursing and Health
   Professions.
 
@@ -12,10 +12,10 @@ Parquet files in 123 parts, or shards:
 
 | Path | Contents |
 |---|---|
-| `data/2026/shard=NNNN/papers.parquet` | One row per article whose full text was obtained |
-| `data/2026/shard=NNNN/mentions.parquet` | One row per item in an article, with duplicates within an article merged |
-| `raw/2026/shard=NNNN/works.parquet` | One row per article listed, with or without full text. Use it as the denominator |
-| `raw/2026/shard=NNNN/papers.parquet`, `mentions.parquet` | Extraction results before merging |
+| `data/<year>/shard=NNNN/papers.parquet` | One row per article whose full text was obtained |
+| `data/<year>/shard=NNNN/mentions.parquet` | One row per item in an article, with duplicates within an article merged |
+| `raw/<year>/shard=NNNN/works.parquet` | One row per article listed, with or without full text. Use it as the denominator |
+| `raw/<year>/shard=NNNN/papers.parquet`, `mentions.parquet` | Extraction results before merging |
 
 `raw/` shards 0 to 9 still contain Nursing and Health Professions articles. `data/` does not.
 

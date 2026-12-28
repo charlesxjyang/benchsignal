@@ -49,9 +49,11 @@ def in_scope(work: dict) -> bool:
     """The SCOPE field rules applied to an already-listed work (lets a narrowed scope apply without re-listing)."""
     field = ((work.get("primary_topic") or {}).get("field") or {}).get("id") or ""
     return not any(field.endswith("/" + f) for f in EXCLUDED_FIELDS)
-N_SHARDS = 96
+# PIPELINE_RUN_MONTHS and PIPELINE_RUN_SHARDS limit a run to part of a year. December 2025 used 12 and 13.
+N_SHARDS = int(os.environ.get("PIPELINE_RUN_SHARDS", "96"))
+RUN_MONTHS = [int(m) for m in os.environ.get("PIPELINE_RUN_MONTHS", "").split(",") if m.strip()] or list(range(1, 13))
 # Extraction config for shards submitted from now on. Haiku 5.5 read shards 0-67 of 2026 and
-# GPT-6 Luna (PIPELINE_RUN_CONFIG=luna_med_std) read shards 68-122. Each shard records the config it was submitted with.
+# GPT-6 Luna (PIPELINE_RUN_CONFIG=luna_med_std) read shards 68-122 and December 2025. Each shard records the config it was submitted with.
 CONFIG = os.environ.get("PIPELINE_RUN_CONFIG", "haiku_med_full")
 DATA = Path(f"data/run{YEAR}")
 STATE = Path(__file__).with_name(f"run{YEAR}_state")
@@ -67,8 +69,8 @@ def shard_of(work_id: str) -> int:
     return int(work_id.rstrip("/").split("/")[-1].lstrip("W")) % N_SHARDS
 
 
-def month_slices(year: int) -> List[Tuple[str, str]]:
-    return [(f"{year}-{m:02d}-01", f"{year}-{m:02d}-{calendar.monthrange(year, m)[1]:02d}") for m in range(1, 13)]
+def month_slices(year: int, months: Sequence[int] = tuple(range(1, 13))) -> List[Tuple[str, str]]:
+    return [(f"{year}-{m:02d}-01", f"{year}-{m:02d}-{calendar.monthrange(year, m)[1]:02d}") for m in months]
 
 
 def shard_numbers(shards_dir: Optional[Path] = None, state_dir: Optional[Path] = None) -> List[int]:
@@ -243,7 +245,7 @@ def enumerate_corpus(out: Path = DATA / "shards", parallel: int = 3) -> Dict[int
     if (out / "_complete.json").exists():
         logger.info("corpus already listed: %s", json.loads((out / "_complete.json").read_text()))
         return {}
-    slices = month_slices(YEAR)
+    slices = month_slices(YEAR, RUN_MONTHS)
     tmp = out / "_slices"
     tmp.mkdir(parents=True, exist_ok=True)
 
@@ -261,7 +263,7 @@ def enumerate_corpus(out: Path = DATA / "shards", parallel: int = 3) -> Dict[int
                         yield work
 
     counts = write_shards(all_works(), out)
-    (out / "_complete.json").write_text(json.dumps({"works": sum(counts.values()), "shards": len(counts),
+    (out / "_complete.json").write_text(json.dumps({"works": sum(counts.values()), "shards": len(counts), "months": RUN_MONTHS,
                                                      "listed_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}))
     shutil.rmtree(tmp)
     return counts

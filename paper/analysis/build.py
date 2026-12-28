@@ -92,21 +92,14 @@ def main() -> None:
     N.pct("pctOriginal", dt.share["original_research"]); N.pct("pctReview", dt.share["review"]); N.pct("pctCase", dt.share["case_report"])
     N.pct("pctEnglish", C.simple_counts(t, "language").set_index("k").share["en"])
     ls = C.listings(t)
-    N["revision"] = REVISION[:7]; N["milPapersShort"] = f"{c['papers'] / 1e6:.1f}"; N.int("nShards", t.one("select count(distinct shard) from p"))
+    N["revision"] = REVISION[:7]; N["milPapersShort"] = f"{c['papers'] / 1e6:.1f}"; N.int("nShards", t.one("select count(distinct (draw = 'december', shard)) from p"))
     N.int("nTopup", ls.papers["second"]); N.pct("noCountryTopup", ls.nocountry["second"], 0)
     N.pct("ftBase", ls.ft["first"], 0); N.pct("ftTopup", ls.ft["second"], 0)
+    N.int("nDecember", ls.papers["december"]); N.int("listedDecember", ls.listed["december"]); N.pct("ftDecember", ls.ft["december"], 0)
     cost = C.costs(t)
     seven = C.articles_in_years(json.loads(CORPUS_SIZE.read_text())["articles_by_year"], 2020, 2026)
     N.int("costTotal", API_CREDITS_USD); N.mil("milSevenYears", seven, 1); N.thousands("costSevenYears", API_CREDITS_USD * seven / c["listed"])
-    N.pct("pctDictionary", t.one("select avg((shard < 21)::int) from p"), 0)  # the name dictionaries were built from these shards
-
-    fl = C.failures(t)
-    label = {"http_403": "Refused by the host (HTTP 403)", "robots_disallowed": "Disallowed by robots.txt (not requested)", "not_a_pdf": "Response was not a PDF",
-             "ReadTimeout": "Timed out", "http_404": "Not found (HTTP 404)", "http_429": "Rate limited (HTTP 429)", "ConnectionError": "Connection error",
-             "unusable_pdf_text": "PDF had no usable text"}
-    rows = [f"{label[r.e]} & {r.n:,} & {100*r.share:.1f}" for r in fl.itertuples()]
-    rest = c["listed"] - c["fulltext"] - fl.n.sum()
-    table(GEN / "failures.tex", "lrr", "Reason (last attempt) & Works & {\\%}", rows + [f"Other & {rest:,.0f} & {100*rest/(c['listed']-c['fulltext']):.1f}"])
+    N.pct("pctDictionary", t.one("select avg((draw = 'first' and shard < 21)::int) from p"), 0)  # the name dictionaries were built from these shards
 
     f = C.by_field(t)
     table(GEN / "fields.tex", "lrrrr", "Field & Papers & {\\% using} & {Items per} & {\\% naming}\\\\\n & & {an instrument} & {paper} & {a vendor}",
@@ -153,7 +146,7 @@ def main() -> None:
     b = C.extractor_balance(t).set_index("extractor")
     H, L = b.loc[C.HAIKU], b.loc[C.LUNA]
     rows = [("Papers", f"{int(H.papers):,}", f"{int(L.papers):,}")]
-    for k, lab in [("cn", "First author in China (\\%)"), ("us", "First author in the US (\\%)"), ("pmc", "Full text from PMC (\\%)"), ("medicine", "Field is Medicine (\\%)")]:
+    for k, lab in [("cn", "First author in China (\\%)"), ("us", "First author in the U.S. (\\%)"), ("pmc", "Full text from PMC (\\%)"), ("medicine", "Field is Medicine (\\%)")]:
         rows.append((lab, f"{100*H[k]:.1f}", f"{100*L[k]:.1f}"))
     rows.append("\\midrule")
     rows += [("Labeled as a review (\\%)", f"{100*H.review:.1f}", f"{100*L.review:.1f}"), ("Papers using an instrument (\\%)", f"{100*H.any_used:.1f}", f"{100*L.any_used:.1f}"),

@@ -227,3 +227,17 @@ def test_shard_numbers_include_shards_known_only_from_state(tmp_path):
     run2026._write_shard_file(shards, 99, [{"id": "https://openalex.org/W1"}])
     assert run2026.shard_numbers(shards) == [99]
     assert run2026.shard_numbers(shards, states) == [98, 99]
+
+
+def test_month_slices_can_cover_one_month():
+    assert month_slices(2025, [12]) == [("2025-12-01", "2025-12-31")]
+
+
+def test_run_months_and_shards_come_from_the_environment():
+    import subprocess
+    import sys
+
+    code = "from instrument_dataset.v1 import run2026 as r; print(r.YEAR, r.N_SHARDS, r.RUN_MONTHS, r.DATA)"
+    env = {**__import__("os").environ, "PIPELINE_RUN_YEAR": "2025", "PIPELINE_RUN_MONTHS": "12", "PIPELINE_RUN_SHARDS": "13"}
+    out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True).stdout.split()
+    assert out == ["2025", "13", "[12]", "data/run2025"]

@@ -7,6 +7,7 @@ from instrument_dataset.v1.publish import DATASET_NAME
 
 REPO = Path(__file__).resolve().parents[1]
 README = (REPO / "README.md").read_text()
+CARD = (REPO / "instrument_dataset" / "v1" / "dataset_card.md").read_text()  # the README on Hugging Face
 
 
 def test_named_paths_exist():
@@ -19,8 +20,14 @@ def test_named_paths_exist():
 
 def test_dataset_name_and_example():
     assert f'/{DATASET_NAME}"' in README
-    for code in re.findall(r"```python\n(.*?)```", README, re.S):
+    for code in re.findall(r"```python\n(.*?)```", README + CARD, re.S):
         compile(code, "README.md", "exec")
+
+
+def test_dataset_card_has_the_same_counts():
+    rows = re.findall(r"^\| (?:Articles|Mentions|Instruments) .*\|$", README, re.M)
+    assert len(rows) == 4
+    assert [r for r in rows if r not in CARD] == []
 
 
 def test_named_settings_are_read_by_the_code():
