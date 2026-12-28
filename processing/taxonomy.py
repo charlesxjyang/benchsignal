@@ -9,12 +9,11 @@ Lookup order for each mention:
                       -> curated synonyms in instrument_taxonomy.py -> original wording
 
 The two JSON dicts at the repo root are the editable source of truth: change a value there and
-rerun `scripts/build_taxonomy.py` to rewrite the published shards. Keys use
+run `python -m instrument_dataset.v1.names` to rewrite the published tables. Keys use
 `processing.normalize_instruments.normalize_name` (lower case, punctuation removed), as before.
 
 `Taxonomy.apply(row)` adds `vendor_id, vendor` right after `vendor_as_written` and
-`instrument_class_id, instrument_class` right after `instrument_type`. Software rows get nulls
-(software is not published).
+`instrument_class_id, instrument_class` right after `instrument_type`. Software rows get nulls.
 """
 
 from __future__ import annotations
@@ -117,8 +116,8 @@ class Taxonomy:
             return dict.fromkeys(MAPPED_COLUMNS)
         vendor = self.vendors(vendor_as_written, instrument_type)
         cls_ = self.classes(instrument_type)
-        return {"vendor_id": slug(vendor) if vendor else None, "vendor": vendor,
-                "instrument_class_id": slug(cls_) if cls_ else None, "instrument_class": cls_}
+        return {"vendor_id": (slug(vendor) or None) if vendor else None, "vendor": vendor,  # no id for a name without Latin letters
+                "instrument_class_id": (slug(cls_) or None) if cls_ else None, "instrument_class": cls_}
 
     def apply(self, row: dict) -> dict:
         """A copy of the mention row with the mapped columns placed after their originals."""

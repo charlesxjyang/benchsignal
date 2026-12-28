@@ -38,5 +38,8 @@ def test_upload_sends_only_the_card_and_the_staged_tables(tmp_path):
     _write(tmp_path / "run", 2025, 3, ["c"])
     stage(tmp_path / "run", tmp_path / "hf", tmp_path / "out", 2025)
     (tmp_path / "out/notes.txt").write_text("private")
+    (tmp_path / "out/taxonomy").mkdir()
+    pq.write_table(pa.table({"vendor_id": ["x"]}), tmp_path / "out/taxonomy/vendors.parquet")
     paths = [o.path_in_repo for o in operations(tmp_path / "out", CARD)]
-    assert paths == ["README.md", "data/2025/shard=0003/mentions.parquet", "data/2025/shard=0003/papers.parquet", "raw/2025/shard=0003/works.parquet"]
+    assert paths == ["README.md", "data/2025/shard=0003/mentions.parquet", "data/2025/shard=0003/papers.parquet", "raw/2025/shard=0003/works.parquet",
+                     "taxonomy/vendors.parquet"]

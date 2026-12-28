@@ -89,7 +89,7 @@ def upload(out: Path, hf_repo: str, tag: str, card: Path = CARD) -> str:
 def operations(out: Path, card: Path) -> Iterable:
     from huggingface_hub import CommitOperationAdd
 
-    files = sorted(f for top in ("data", "raw") for f in (out / top).rglob("*.parquet"))
+    files = sorted(f for top in ("data", "raw", "taxonomy") for f in (out / top).rglob("*.parquet"))
     return [CommitOperationAdd("README.md", str(card))] + [CommitOperationAdd(str(f.relative_to(out)), str(f)) for f in files]
 
 

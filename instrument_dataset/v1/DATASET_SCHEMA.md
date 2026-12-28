@@ -47,6 +47,7 @@ Parquet files in 123 parts, or shards:
 | `usage_role` | `used_in_this_work`, `referenced_from_other_work`, `subject_of_study`, `simulated_or_designed` |
 | `instrument_type`, `technique` | Generic type in English, and the technique as named |
 | `vendor_as_written`, `model_as_written` | As printed. Empty if the article does not state them |
+| `vendor_id`, `vendor`, `instrument_class_id`, `instrument_class` | Standard names, described below |
 | `vendor_location_as_written`, `facility_as_written` | As printed, for example "Chesham, UK" |
 | `evidence`, `location_in_paper` | Verbatim quote, and the part of the article it comes from |
 | `evidence_verified`, `evidence_score` | Whether the quote was found in the text, and the match score |
@@ -61,14 +62,20 @@ The OpenAlex columns of `papers`, plus `acquired`, `acquired_from` and `acquisit
 
 ## Standard names
 
-Version 0.1 has names as printed. `processing/taxonomy.py` adds four columns: `vendor_id`, `vendor`,
-`instrument_class_id` and `instrument_class`. Later versions will include them.
+`vendor` and `instrument_class` in `mentions` give one name to different spellings. The `raw/` tables have names as printed only.
+`processing/taxonomy.py` does the mapping, and `instrument_dataset/v1/names.py` adds the columns.
 
 - `vendor` is the company that sold the brand in 2026: FEI, Applied Biosystems and Invitrogen become Thermo Fisher
   Scientific. It stops at the operating company, so SCIEX and Beckman Coulter keep their own names.
 - Some names depend on the instrument, such as Philips for MRI scanners and for electron microscopes.
 - The dictionaries `vendor_mapping_dict.json` and `instrument_mapping_dict.json` can be edited by hand. They take
   priority over the rules in the code.
+- Rare names stay as printed, with legal suffixes and addresses removed. Names that differ only in case or punctuation can have
+  different `vendor` values but share a `vendor_id`.
+- Software has no standard names, and neither do vendors printed only in a non-Latin script (0.5% of the used items that name a
+  vendor).
+- `taxonomy/vendors.parquet` and `taxonomy/instrument_classes.parquet` list every standard name with its spellings, most common
+  first, and its number of mentions. A spelling can belong to two vendors, so use the columns rather than this list to map names.
 
 ## License
 

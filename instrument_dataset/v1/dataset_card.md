@@ -41,12 +41,14 @@ health professions are left out.
 
 - **`papers`:** one row per article, with its field, journal, countries, institutions and funders.
 - **`mentions`:** one row per item in an article, with its type, vendor and model as printed, whether the authors used it
-  (`usage_role`), the quote that supports it (`evidence`), and which language model read the paper (`model`).
+  (`usage_role`), the quote that supports it (`evidence`), and which language model read the paper (`model`). `vendor` and
+  `instrument_class` give one standard name to different spellings: "FEI" and "Applied Biosystems" are both Thermo Fisher
+  Scientific.
 
 The two join on `work_id`, the article's OpenAlex identifier. The files are in `data/<year>/shard=NNNN/`, by year of
 publication, and shard numbers restart in each year. `raw/` has the same tables before duplicates are merged, and `works`,
-which also lists the articles whose full text could not be read. The tables in `taxonomy/` group spellings of the same
-vendor or instrument. They were built from the first shards of 2026 and miss rarer names; the code maps every name.
+which also lists the articles whose full text could not be read. The two tables in `taxonomy/` list every
+standard name with its spellings and number of mentions.
 
 ## Use
 
@@ -57,9 +59,10 @@ from huggingface_hub import snapshot_download
 path = snapshot_download("charlesxjyang/benchsignal", repo_type="dataset", revision="v0.1",
                          allow_patterns="data/2026/shard=000*/mentions.parquet")
 print(duckdb.sql(f"""
-    select instrument_type, count(distinct work_id) papers
+    select vendor, count(distinct work_id) papers
     from read_parquet('{path}/data/2026/*/mentions.parquet')
-    where entity_kind = 'instrument' and usage_role = 'used_in_this_work'
+    where entity_kind in ('instrument', 'instrument_accessory')
+      and usage_role = 'used_in_this_work' and vendor is not null
     group by 1 order by 2 desc limit 10
 """))
 ```
@@ -75,8 +78,8 @@ Before you compare groups:
 
 ## Version
 
-This is v0.1, the first release. Each release is a tag, so `revision="v0.1"` returns fixed files. Until December 28, 2026,
-the tag pointed to an earlier commit without the articles of December 2025 (`f47bc4a`).
+This is v0.1, the first release. Each release is a tag, so `revision="v0.1"` returns fixed files. On December 28,
+2026, the tag was moved to add the articles of December 2025 and the standard names. Before that it was at `f47bc4a`.
 
 ## License
 

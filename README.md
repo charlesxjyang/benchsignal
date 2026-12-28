@@ -27,7 +27,8 @@ health professions are left out.
 
 - **`papers`:** one row per article, with its field, journal, countries, institutions and funders.
 - **`mentions`:** one row per item in an article, with its type, vendor and model as printed, whether the authors used it
-  (`usage_role`), the quote that supports it (`evidence`), and which language model read the paper (`model`).
+  (`usage_role`), the quote that supports it (`evidence`), and which language model read the paper (`model`). `vendor` and
+  `instrument_class` give one standard name to different spellings.
 
 `raw/<year>/` has the tables before duplicates are merged, including articles whose full text could not be read. All
 columns are described in
@@ -39,28 +40,21 @@ columns are described in
 pip install -r requirements.txt
 ```
 
-Run this from the root of the repository. It counts
-papers per vendor in the first ten of 136 shards:
+This counts papers per vendor in the first ten of 136 shards:
 
 ```python
 import duckdb
 from huggingface_hub import snapshot_download
-from processing.taxonomy import Taxonomy
 
 path = snapshot_download("charlesxjyang/benchsignal", repo_type="dataset", revision="v0.1",
                          allow_patterns="data/2026/shard=000*/mentions.parquet")
-used = duckdb.sql(f"""
-    select distinct work_id, entity_kind, instrument_type, vendor_as_written
+print(duckdb.sql(f"""
+    select vendor, count(distinct work_id) papers
     from read_parquet('{path}/data/2026/*/mentions.parquet')
     where entity_kind in ('instrument', 'instrument_accessory')
-      and usage_role = 'used_in_this_work' and vendor_as_written is not null
-""").df()
-
-# The tables have names as printed. This adds one standard name per vendor and per instrument class.
-names = Taxonomy.from_repo()
-used = used.join(used.apply(lambda r: names.values(r.entity_kind, r.instrument_type, r.vendor_as_written),
-                            axis=1, result_type="expand"))
-print(used.groupby("vendor").work_id.nunique().nlargest(10))
+      and usage_role = 'used_in_this_work' and vendor is not null
+    group by 1 order by 2 desc limit 10
+"""))
 ```
 
 Before you compare groups:

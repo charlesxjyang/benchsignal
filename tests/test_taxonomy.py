@@ -126,6 +126,10 @@ class TestTaxonomyRow:
             {"entity_kind": "instrument", "instrument_type": "centrifuge", "vendor_as_written": None})
         assert out["vendor"] is None and out["vendor_id"] is None and out["instrument_class"] == "centrifuge"
 
+    def test_a_name_without_latin_letters_has_no_id(self, vendors, classes):
+        out = Taxonomy(vendors, classes).apply({"entity_kind": "instrument", "instrument_type": "显微镜", "vendor_as_written": None})
+        assert out["instrument_class"] == "显微镜" and out["instrument_class_id"] is None
+
     def test_loads_repo_dicts(self):
         tax = Taxonomy.from_repo()
         assert tax.apply({"entity_kind": "instrument", "instrument_type": "sem",
