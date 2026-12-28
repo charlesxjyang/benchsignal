@@ -20,7 +20,7 @@ from paper.analysis import figures as F
 from paper.analysis.definitions import EUROPE
 from paper.analysis.prepare import REVISION
 
-API_CREDITS_USD = 3500  # API credits spent on the dataset, set by hand
+API_CREDITS_USD = 3900  # API credits spent on the dataset, set by hand
 CORPUS_SIZE = Path(__file__).resolve().parents[1] / "data" / "corpus_size.json"  # written by corpus_size.py
 
 PAPER = Path(__file__).resolve().parents[1]

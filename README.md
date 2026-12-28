@@ -10,11 +10,11 @@ paper in preparation.
 - **Dataset:** [huggingface.co/datasets/charlesxjyang/benchsignal](https://huggingface.co/datasets/charlesxjyang/benchsignal)
 - **Website:** [benchsignal.com](https://benchsignal.com/)
 
-## What is in v0.2
+## What is in v0.1
 
-Version 0.2 covers articles published from December 1, 2025 to December 1, 2026 and listed in
+Version 0.1 covers articles published from December 1, 2025 to December 1, 2026 and listed in
 [OpenAlex](https://openalex.org/), in the physical, life and health sciences. Mathematics, computer science, nursing and
-health professions are left out. Version 0.1 had the articles of 2026 only.
+health professions are left out.
 
 | | |
 |---|---:|
@@ -47,7 +47,7 @@ import duckdb
 from huggingface_hub import snapshot_download
 from processing.taxonomy import Taxonomy
 
-path = snapshot_download("charlesxjyang/benchsignal", repo_type="dataset", revision="v0.2",
+path = snapshot_download("charlesxjyang/benchsignal", repo_type="dataset", revision="v0.1",
                          allow_patterns="data/2026/shard=000*/mentions.parquet")
 used = duckdb.sql(f"""
     select distinct work_id, entity_kind, instrument_type, vendor_as_written
@@ -113,7 +113,7 @@ python -m instrument_dataset.v1.run2026 run         # download, extract and chec
 python -m instrument_dataset.v1.run2026 status
 ```
 
-**`run` spends money:** the dataset cost about $3,500 in API fees. It stops when the budget is spent and can be restarted. Results stay
+**`run` spends money:** the dataset cost about $3,900 in API fees. It stops when the budget is spent and can be restarted. Results stay
 on your machine unless you add `--hf-repo <user>/<name>`, which uploads them to a private Hugging Face dataset (log in first
 with `hf auth login`). Set `PIPELINE_RUN_YEAR` to build another year, and `PIPELINE_RUN_MONTHS` to
 limit it to some months.

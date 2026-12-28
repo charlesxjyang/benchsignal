@@ -1,7 +1,7 @@
 """Add a finished run's tables to the public dataset.
 
     python -m instrument_dataset.v1.release stage --run data/run --released data/hf --out data/release --year 2025
-    python -m instrument_dataset.v1.release upload --out data/release --hf-repo auto --tag v0.2
+    python -m instrument_dataset.v1.release upload --out data/release --hf-repo auto --tag v0.1
 
 `stage` copies the run's shard tables (`data/<year>/`, `raw/<year>/`) without the works that are already released under another
 year: OpenAlex sometimes changes a work's publication date between two listings, and `work_id` must stay unique across the

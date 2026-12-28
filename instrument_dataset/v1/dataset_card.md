@@ -28,7 +28,7 @@ for each.
 
 ## Contents
 
-Version 0.2 covers articles published from December 1, 2025 to December 1, 2026 and listed in
+Version 0.1 covers articles published from December 1, 2025 to December 1, 2026 and listed in
 [OpenAlex](https://openalex.org/), in the physical, life and health sciences. Mathematics, computer science, nursing and
 health professions are left out.
 
@@ -54,7 +54,7 @@ vendor or instrument. They were built from the first shards of 2026 and miss rar
 import duckdb
 from huggingface_hub import snapshot_download
 
-path = snapshot_download("charlesxjyang/benchsignal", repo_type="dataset", revision="v0.2",
+path = snapshot_download("charlesxjyang/benchsignal", repo_type="dataset", revision="v0.1",
                          allow_patterns="data/2026/shard=000*/mentions.parquet")
 print(duckdb.sql(f"""
     select instrument_type, count(distinct work_id) papers
@@ -73,14 +73,10 @@ Before you compare groups:
 - **Accuracy is measured against a stronger model, not against people.** On items that name a vendor, precision is 0.93
   for Haiku and 0.90 for Luna, and recall is 0.86 and 0.90.
 
-## Versions
+## Version
 
-| Version | Articles published | Change |
-|---|---|---|
-| v0.2 | December 2025 to December 1, 2026 | Adds December 2025. The files for 2026 are the same as in v0.1 |
-| v0.1 | 2026, to December 1 | First release |
-
-Each version is a tag, so `revision="v0.1"` always returns the same files.
+This is v0.1, the first release. Each release is a tag, so `revision="v0.1"` returns fixed files. Until December 28, 2026,
+the tag pointed to an earlier commit without the articles of December 2025 (`f47bc4a`).
 
 ## License
 

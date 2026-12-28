@@ -17,7 +17,7 @@ from paper.analysis.definitions import address_country, is_krios, tem_kind
 from processing.taxonomy import Taxonomy
 
 REPO_ID = "charlesxjyang/benchsignal"
-REVISION = "bd9e234aecce579ee205aabc5b1f138da19a2727"
+REVISION = "bd440f1939b169bf0aaeb3303b9498555c2bc2fd"
 FIRST_TOPUP = 96  # 2026 shards from this one on hold works that OpenAlex indexed after the first listing
 RUNS = {2025: "'december'", 2026: f"case when cast(shard as int) < {FIRST_TOPUP} then 'first' else 'second' end"}
 EXCLUDED = ("Mathematics", "Computer Science", "Nursing", "Health Professions")

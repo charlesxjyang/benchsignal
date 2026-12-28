@@ -1,4 +1,4 @@
-# BenchSignal-26 v0.2: tables and columns
+# BenchSignal-26 v0.1: tables and columns
 
 ## Scope
 
