@@ -111,10 +111,7 @@ def main() -> None:
     N.pct("shareMedicine", fi.papers["Medicine"] / c["papers"], 0)
 
     g = C.by_country(t)
-    g = g[g.fc.notna()].head(12)
-    table(GEN / "countries.tex", "lrrrrr", "First author's & Works & {\\% with} & Papers & {Items per} & {\\% naming}\\\\\n country & listed & {full text} & extracted & {paper} & {a vendor}",
-          [f"{F.NAME[r.fc]} & {r.listed:,} & {100*r.ft:.1f} & {r.papers:,} & {r.used:.2f} & {100*r.named:.1f}".replace("ü", '\\"u') for r in g.itertuples()])
-    gi = g.set_index("fc")
+    gi = g[g.fc.notna()].set_index("fc")
     N.pct("ftUS", gi.ft["US"], 0); N.pct("ftCN", gi.ft["CN"], 0); N.int("papersUS", gi.papers["US"]); N.int("papersCN", gi.papers["CN"])
 
     # evaluation
