@@ -38,40 +38,21 @@ def save(fig, out: Path, name: str) -> None:
     plt.close(fig)
 
 
-def extractor(prev, shares, out: Path) -> None:
-    fig, (a, b) = plt.subplots(1, 2, figsize=(6.5, 3.6), gridspec_kw={"width_ratios": [1.05, 1], "wspace": 0.12})
-    d = prev.head(20).sort_values("ratio_all").reset_index(drop=True)
-    y = np.arange(len(d))
-    a.axvline(1, color=INK2, lw=1, ls=(0, (6, 4)))
-    a.hlines(y, d.ratio_named, d.ratio_all, color=GRID, lw=2)
-    a.scatter(d.ratio_all, y, s=30, color=ORANGE, edgecolor="white", lw=0.8, zorder=3, label="All papers using the class")
-    a.scatter(d.ratio_named, y, s=30, color=BLUE, edgecolor="white", lw=0.8, zorder=3, label="Papers that also name a vendor")
-    a.set_yticks(y, d.c)
-    a.set_xscale("log")
-    a.set_xticks([0.6, 0.8, 1, 1.5, 2], ["0.6", "0.8", "1", "1.5", "2"])
-    a.minorticks_off()
-    a.set_xlabel("Luna rate ÷ Haiku rate (log scale)")
-    a.set_title("(a) How often each class is found")
-    a.grid(axis="x")
-    a.spines["left"].set_visible(False)
-    a.legend(loc="upper center", bbox_to_anchor=(0.3, -0.13), ncol=1, handletextpad=0.2)
-    b.plot([0, 100], [0, 100], color=INK2, lw=1, ls=(0, (6, 4)))
-    b.scatter(100 * shares.h, 100 * shares.l, s=16, color=BLUE, alpha=0.65, edgecolor="white", lw=0.5)
-    b.set_xlim(0, 101)
-    b.set_ylim(0, 101)
-    b.set_aspect("equal")
-    b.yaxis.tick_right()
-    b.yaxis.set_label_position("right")
-    b.spines["left"].set_visible(False)
-    b.spines["right"].set_visible(True)
-    b.tick_params(axis="y", labelcolor=INK2)
-    b.set_xlabel("Vendor share, Haiku papers (%)")
-    b.set_ylabel("Vendor share, Luna papers (%)")
-    b.set_title("(b) Vendor shares within a class")
-    b.grid()
+def extractor(shares, out: Path) -> None:
+    """Each vendor's share of a class in the papers Haiku read against its share in the papers Luna read."""
+    fig, ax = plt.subplots(figsize=(3.6, 3.6))
+    ax.plot([0, 100], [0, 100], color=INK2, lw=1, ls=(0, (6, 4)))
+    ax.scatter(100 * shares.h, 100 * shares.l, s=16, color=BLUE, alpha=0.65, edgecolor="white", lw=0.5)
+    ax.set_xlim(0, 101)
+    ax.set_ylim(0, 101)
+    ax.set_aspect("equal")
+    ax.tick_params(axis="y", labelcolor=INK2)
+    ax.set_xlabel("Vendor share, Haiku papers (%)")
+    ax.set_ylabel("Vendor share, Luna papers (%)")
+    ax.grid()
     w = shares.loc[shares["diff"].abs().idxmax()]
-    b.annotate(f"{w.vendor},\n{w.c}", (100 * w.h, 100 * w.l), xytext=(50, 7), fontsize=6.8, color=INK2, va="center",
-               arrowprops={"arrowstyle": "-", "color": MUTED, "lw": 0.6})
+    ax.annotate(f"{w.vendor},\n{w.c}", (100 * w.h, 100 * w.l), xytext=(50, 7), fontsize=6.8, color=INK2, va="center",
+                arrowprops={"arrowstyle": "-", "color": MUTED, "lw": 0.6})
     save(fig, out, "extractor_effect")
 
 

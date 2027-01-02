@@ -154,10 +154,12 @@ def main() -> None:
     nmr = sh[(sh.c == "NMR spectrometer") & (sh.vendor == "Bruker")].iloc[0]
     N.pct("nmrHaiku", nmr.h); N.pct("nmrLuna", nmr.l)
     top20 = prev.head(20)
-    N.dec("prevAllMax", top20.ratio_all.max(), 1); N.dec("prevNamedMin", top20.ratio_named.min(), 1); N.dec("prevNamedMax", top20.ratio_named.max(), 1)
-    N["prevAllMaxClass"] = esc(top20.loc[top20.ratio_all.idxmax(), "c"]); N["prevNamedMinClass"] = esc(top20.loc[top20.ratio_named.idxmin(), "c"])
+    N.dec("prevAllMax", top20.ratio_all.max(), 1)
     N.int("nPrevNear", (top20.ratio_named.between(0.9, 1.1)).sum())
-    F.extractor(prev, sh, FIG)
+    gaps = top20.sort_values("ratio_all", ascending=False).c.tolist()
+    tape = t.q("""select extractor, avg(gel) s from (select extractor, work_id, bool_or(c = 'gel electrophoresis system')::int gel from us
+        where md ilike '%tapestation%' group by all) group by 1""").set_index("extractor").s
+    F.extractor(sh, FIG)
 
     # what fields use; vendors
     m = C.class_by_field(t)
@@ -268,6 +270,10 @@ def main() -> None:
         "Ultrasound scanners: domestic vendors do better at home in all seven, beyond sampling error, and under each extractor":
             (hs.lo > hs.world).all() and all((x.home > x.world).all() for x in hsx),
         "Domestic vendors do better at home in nine of ten cases over all classes": (hc.home > hc.world).mean() > 0.9,
+        "Luna's excess is largest for gel electrophoresis, and large for thermal cyclers and centrifuges":
+            gaps[0] == "gel electrophoresis system" and {"thermal cycler", "centrifuge"} <= set(gaps[:5]),
+        "The largest gap in a vendor's share is Agilent in gel electrophoresis, where Haiku files more TapeStations":
+            (w.vendor, w.c) == ("Agilent Technologies", "gel electrophoresis system") and tape[C.HAIKU] > 2 * tape[C.LUNA],
         "The papers compared between the extractors are alike: same shares of China, the U.S., PMC and Medicine, to within a point":
             (H[["cn", "us", "pmc", "medicine"]] - L[["cn", "us", "pmc", "medicine"]]).abs().max() < 0.01,
         "Chemistry comes second under both extractors": all(fx[e].sort_values().index[-2] == "Chemistry" for e in fx.columns),
