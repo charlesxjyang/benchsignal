@@ -22,6 +22,8 @@ it there to use newer data.
 - `analysis/prepare.py`: downloads the dataset and builds the two tables the analysis uses.
 - `analysis/compute.py`: one function per result. `analysis/stats.py`: intervals, concentration index and standardization.
 - `analysis/figures.py`, `analysis/build.py`: figures, tables and numbers.
+- `analysis/worldmap.py`: country outlines for the maps, from Natural Earth (public domain) as packaged in [world-atlas](https://github.com/topojson/world-atlas). Its license is in
+  `analysis/world/`.
 - `analysis/validation.py`: scores the extraction against the reference annotations. The scores are in `data/validation.json`.
   The annotations themselves are not here, so redoing the scores means running the models on the test set again.
 - `analysis/corpus_size.py`: counts the articles OpenAlex lists for each year, for the cost estimate. The counts are in

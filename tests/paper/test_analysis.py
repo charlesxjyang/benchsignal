@@ -5,10 +5,12 @@ import duckdb
 import pandas as pd
 import pytest
 
-from paper.analysis.compute import HAIKU, LUNA, abroad, add_split, articles_in_years, biomedical, cryo_by_area, cryo_by_country, maker_split, us_japan_classes
+from paper.analysis.compute import (HAIKU, LUNA, abroad, add_split, articles_in_years, biomedical, cryo_by_area, cryo_by_country, home_share, home_share_by_class,
+                                    maker_split,
+                                    us_japan_classes, vendor_reach)
 from paper.analysis.definitions import address_country, is_cryo_em, is_krios, market_region, tem_kind
 from paper.analysis.prepare import connect
-from paper.analysis.stats import hhi, mix_adjusted_share, log_rr_ci, share_table, standardised_rr, weighted_rr, wilson
+from paper.analysis.stats import hhi, log_rr_ci, share_table, standardised_rr, weighted_rr, wilson
 
 
 @pytest.mark.parametrize("itype,technique,model", [
@@ -104,20 +106,6 @@ def test_share_table_counts_papers_once_per_vendor():
     assert t.loc["A", "share"] == pytest.approx(1.0) and t.loc["B", "share"] == pytest.approx(0.5)  # of 2 vendor-named papers
 
 
-def test_mix_adjusted_share_uses_the_home_countrys_instrument_mix():
-    # home: 90 of 100 in class a. Elsewhere the vendor group holds 80% of a and 10% of b.
-    home = pd.DataFrame({"c": ["a", "b"], "k": [81, 1], "n": [90, 10]})
-    away = pd.DataFrame({"c": ["a", "b"], "k": [80, 90], "n": [100, 900]})
-    h, expected = mix_adjusted_share(home, away, min_away=30)
-    assert h == pytest.approx(0.82) and expected == pytest.approx(0.9 * 0.8 + 0.1 * 0.1)
-
-
-def test_mix_adjusted_share_drops_classes_too_rare_elsewhere():
-    home = pd.DataFrame({"c": ["a", "z"], "k": [5, 10], "n": [10, 10]})
-    away = pd.DataFrame({"c": ["a", "z"], "k": [40, 1], "n": [100, 2]})
-    assert mix_adjusted_share(home, away, min_away=30) == (pytest.approx(0.5), pytest.approx(0.4))
-
-
 @pytest.mark.parametrize("country,region", [("US", "Americas"), ("BR", "Americas"), ("DE", "EMEA"), ("TR", "EMEA"), ("ZA", "EMEA"), ("RU", "EMEA"),
                                             ("JP", "APAC"), ("CN", "APAC"), ("IN", "APAC"), ("AU", "APAC"), (None, None), (float("nan"), None)])
 def test_region(country, region):
@@ -182,3 +170,33 @@ def test_connect_reads_every_year_and_labels_the_draw(tmp_path):
     con = connect(tmp_path)
     for view in ("m0", "p0", "w0"):
         assert sorted(con.execute(f"select work_id, draw from {view}").fetchall()) == [(x, x) for x in ("december", "first", "second")]
+
+
+def test_home_share_compares_each_countrys_vendors_at_home_and_worldwide():
+    rows = [("JP", "JP")] * 90 + [("JP", "US")] * 10 + [("US", "JP")] * 30 + [("US", "US")] * 70 + [("FR", "FR")] * 9 + [("FR", "US")] * 91
+    d = pd.DataFrame(rows, columns=["fc", "home"])
+    r = home_share(d, min_world=50, min_home=100)
+    assert r.index.tolist() == ["US", "JP"]  # French vendors have too few mentions
+    assert (r.world["JP"], r.home["JP"], r.ratio["JP"]) == (pytest.approx(0.4), pytest.approx(0.9), pytest.approx(2.25))
+    assert r.lo["JP"] < 0.9 < r.hi["JP"]
+
+
+def test_home_share_leaves_out_countries_with_few_papers():
+    d = pd.DataFrame([("JP", "JP")] * 100 + [("JP", "CH")] * 60 + [("CH", "CH")] * 20, columns=["fc", "home"])
+    assert home_share(d).index.tolist() == ["JP"]
+
+
+def test_vendor_reach_gives_shares_by_author_country_in_the_order_asked():
+    d = pd.DataFrame({"fc": ["JP", "JP", "US", "US", "US", "US", "FR"], "home": ["JP", "US", "US", "US", "US", "JP", "DE"]})
+    r = vendor_reach(d, ["US", "JP"])
+    assert r.index.tolist() == ["US", "JP"] and r.JP.tolist() == [0.25, 0.5] and r.US.tolist() == [0.75, 0.5]
+
+
+def test_home_share_by_class_measures_the_spread_of_vendor_countries_and_skips_small_classes():
+    def rows(c, n, pairs):
+        return [(c, fc, home) for fc, home in pairs for _ in range(n)]
+    even = rows("even", 100, [("JP", "JP"), ("US", "US")])
+    one_sided = rows("one-sided", 50, [("JP", "JP"), ("JP", "US"), ("US", "US"), ("US", "US")])
+    d = pd.DataFrame(even + one_sided + rows("small", 10, [("JP", "JP"), ("US", "US")]), columns=["c", "fc", "home"])
+    spread = home_share_by_class(d, min_class=200).groupby("c").spread.first()
+    assert spread.to_dict() == {"even": pytest.approx(5000), "one-sided": pytest.approx(75**2 + 25**2)}

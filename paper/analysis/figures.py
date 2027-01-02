@@ -8,11 +8,18 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.cm import ScalarMappable
+from matplotlib.colors import LinearSegmentedColormap, Normalize
+from matplotlib.patches import PathPatch
+from matplotlib.path import Path as Path_
+from matplotlib.patheffects import withStroke
+
+from .worldmap import ISO, equal_earth, outlines
 
 BLUE, ORANGE, BAR = "#257de0", "#f47230", "#cfd3d9"
 INK, INK2, GRID, MUTED = "#191919", "#666666", "#e4e4e4", "#b4b4b4"
 RAMP = LinearSegmentedColormap.from_list("blue", ["#ffffff", "#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"])
+ORANGES = LinearSegmentedColormap.from_list("orange", ["#ffffff", "#fde0d2", "#f9b08c", "#f47230", "#c04f14", "#7d3009"])
 NAME = {"US": "United States", "CN": "China", "GB": "United Kingdom", "DE": "Germany", "JP": "Japan", "FR": "France", "KR": "South Korea",
         "CH": "Switzerland", "ES": "Spain", "NL": "Netherlands", "AU": "Australia", "IT": "Italy", "IN": "India", "ID": "Indonesia",
         "BR": "Brazil", "TR": "Türkiye", "RU": "Russia", "CA": "Canada", "elsewhere": "All other countries",
@@ -137,36 +144,62 @@ def cryo(by, out: Path) -> None:
     save(fig, out, "cryo_em")
 
 
-def regions(split, out: Path) -> None:
-    """UV-Vis spectrophotometers: whose makers laboratories in Asia-Pacific and EMEA name."""
-    fig, ax = plt.subplots(figsize=(5.6, 1.45))
-    order, y, left = ["APAC", "EMEA"], np.array([1, 0]), np.zeros(2)
-    for key, color, lab in [("JP", ORANGE, "Japanese makers"), ("US", BLUE, "U.S. makers"), ("other", BAR, "Other makers")]:
-        v = 100 * split.loc[order, key].values
-        ax.barh(y, v, left=left, height=0.62, color=color, edgecolor="white", lw=1.6, label=lab)
-        for yi, x0, vi in zip(y, left, v):
-            ax.text(x0 + vi / 2, yi, f"{vi:.0f}%", ha="center", va="center", fontsize=8, color="white" if color == BLUE else INK)
-        left += v
-    ax.set_yticks(y, ["Asia-Pacific\n(outside Japan)", "EMEA"])
-    ax.set_xlim(0, 100)
-    ax.set_xlabel("Vendor mentions for UV–Vis spectrophotometers (%)")
-    ax.spines["left"].set_visible(False)
-    ax.legend(loc="lower left", bbox_to_anchor=(-0.01, 0.98), ncol=3, handlelength=0.9, handletextpad=0.4, columnspacing=1.4, borderpad=0.1)
-    save(fig, out, "regions")
+# where each country's label goes: longitude, latitude, and the offset in points of a label that does not fit inside the country
+LABEL = {"CN": (103, 35, 0, 0), "US": (-99, 39, 0, 0), "BR": (-51, -10, 0, 0), "ID": (114, -1, 0, -12), "IN": (76, 17, -15, -11), "TR": (35, 39, 9, -13),
+         "DE": (10, 51, 4, 14), "JP": (138, 37, 15, -4), "GB": (-2, 54, -16, 2), "IT": (12.5, 42.5, -10, -15)}
 
 
-def home(d, out: Path) -> None:
-    d = d.sort_values("adj_home").reset_index(drop=True)
-    fig, ax = plt.subplots(figsize=(6.0, 2.6))
-    y = np.arange(len(d))
-    ax.hlines(y, 100 * d.expected, 100 * d.adj_home, color=GRID, lw=3)
-    ax.scatter(100 * d.expected, y, s=36, color="#8a929b", edgecolor="white", lw=0.8, zorder=3, label="Expected from vendor choices elsewhere, same instrument mix")
-    ax.scatter(100 * d.adj_home, y, s=36, color=BLUE, edgecolor="white", lw=0.8, zorder=3, label="Papers from the vendor's home country")
-    for i, r in d.iterrows():
-        ax.text(100 * r.adj_home + 1.3, i, f"{r.multiple:.1f}×", va="center", fontsize=7.2, color=INK2)
-    ax.set_yticks(y, [NAME[c] for c in d.country])
-    ax.set_xlabel("Domestic vendors' share of vendor mentions (%)")
-    ax.set_xlim(0, 72)
-    ax.grid(axis="x")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.42, 1.2), ncol=2, handletextpad=0.2, columnspacing=1.2)
+def vendor_map(fig, ax, shares, cmap, title: str) -> None:
+    """Color each country in shares (in %) and print its value; all other countries stay gray."""
+    norm, code = Normalize(0, 100), {ISO[c]: c for c in shares.index}
+    for i, rings in outlines():
+        c = code.get(i)
+        shape = Path_.make_compound_path(*[Path_(equal_earth(r), closed=True) for r in rings])
+        ax.add_patch(PathPatch(shape, facecolor=cmap(norm(shares[c])) if c else "#eceef0", edgecolor="#8a929b" if c else "white", lw=0.25, zorder=2 if c else 1))
+    for c, v in shares.items():
+        lon, lat, dx, dy = LABEL[c]
+        outside = bool(dx or dy)
+        ax.annotate(f"{v:.0f}%", equal_earth([[lon, lat]])[0], xytext=(dx, dy), textcoords="offset points", ha="center", va="center", fontsize=6.8, zorder=5,
+                    color=INK if outside or norm(v) < 0.65 else "white", path_effects=[withStroke(linewidth=1.8, foreground="white")] if outside else [],
+                    arrowprops={"arrowstyle": "-", "lw": 0.5, "color": INK2, "shrinkA": 0, "shrinkB": 0} if outside else None)
+    ax.set_xlim(-2.5, 2.75)
+    ax.set_ylim(-1.02, 1.33)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    ax.set_title(title)
+    bar = fig.colorbar(ScalarMappable(norm, cmap), ax=ax, orientation="horizontal", fraction=0.05, pad=0.02, shrink=0.5, aspect=24)
+    bar.outline.set_visible(False)
+    bar.set_ticks([0, 50, 100], labels=["0%", "50%", "100%"])
+    bar.ax.tick_params(labelsize=6.5, labelcolor=INK2)
+
+
+def vendor_maps(reach, out: Path) -> None:
+    """UV-Vis spectrophotometers: U.S. and Japanese vendors' share of vendor mentions by author country."""
+    fig, (a, b) = plt.subplots(1, 2, figsize=(6.6, 2.3), gridspec_kw={"wspace": 0.02})
+    vendor_map(fig, a, 100 * reach.US, RAMP, "(a) U.S. vendors")
+    vendor_map(fig, b, 100 * reach.JP, ORANGES, "(b) Japanese vendors")
+    save(fig, out, "vendor_maps")
+
+
+def home(d, out: Path, top: int = 62) -> None:
+    """One instrument class: domestic vendors' share at home against their global share, on even axes; the dashed line marks equal shares."""
+    fig, ax = plt.subplots(figsize=(4.5, 4.5))
+    ax.plot([0, top], [0, top], color=INK2, lw=1, ls=(0, (6, 4)), zorder=1)
+    ax.annotate("Same share at home as globally", (0.66 * top, 0.66 * top), xytext=(2, -3), textcoords="offset points", rotation=45, rotation_mode="anchor",
+                ha="center", va="top", fontsize=7.2, color=INK2)
+    ax.scatter(100 * d.world, 100 * d.home, s=36, color=BLUE, edgecolor="white", lw=0.7, zorder=3)
+    place = {"US": (-7, 0, "right"), "NL": (0, 11, "center"), "CN": (7, 11, "center"), "IT": (-5, 11, "left"), "KR": (-17, -11, "left"), "DE": (-10, 14, "left")}
+    for c, r in d.iterrows():
+        dx, dy, ha = place.get(c, (7, 0, "left"))
+        ax.annotate(f"{NAME[c]}{chr(10) if c == 'DE' else ' '}{r.ratio:.1f}×", (100 * r.world, 100 * r.home), xytext=(dx, dy), textcoords="offset points", ha=ha, va="center",
+                    fontsize=7.5, path_effects=[withStroke(linewidth=2.5, foreground="white")], zorder=4)
+    ticks = range(0, top + 1, 10)
+    ax.set_xticks(ticks, [f"{v}%" for v in ticks])
+    ax.set_yticks(ticks, [f"{v}%" for v in ticks])
+    ax.set_xlim(0, top)
+    ax.set_ylim(0, top)
+    ax.set_aspect("equal")
+    ax.tick_params(axis="y", labelcolor=INK2)
+    ax.set_xlabel("Domestic vendors' global market share")
+    ax.set_ylabel("Domestic vendors' market share at home")
     save(fig, out, "home_preference")

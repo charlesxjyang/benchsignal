@@ -11,7 +11,7 @@ import pandas as pd
 
 from paper.analysis.definitions import market_region
 from paper.analysis.prepare import EXCLUDED, connect
-from paper.analysis.stats import hhi, log_rr_ci, mix_adjusted_share, standardised_rr, weighted_rr, wilson
+from paper.analysis.stats import hhi, log_rr_ci, standardised_rr, weighted_rr, wilson
 
 HAIKU, LUNA = "claude-haiku-5-5", "gpt-6-luna"
 PRODUCT_NAMED = ("bioanalyzer", "extracellular flux analyzer")  # classes that are one company's product name
@@ -253,17 +253,6 @@ def cryo_ratio(cp: pd.DataFrame, a: str = "US", b: str = "CN") -> pd.DataFrame:
 
 # ------------------------------------------------------------------ vendor choice by country
 
-def class_vendor_by_group(t: Tables, c: str, vendors: dict) -> pd.DataFrame:
-    d = t.q(f"select work_id, vendor, fc from cv where c = '{c}'")
-    rows = []
-    for g, x in [("CN", d[d.fc == "CN"]), ("US", d[d.fc == "US"]), ("elsewhere", d[d.fc.notna() & ~d.fc.isin(["CN", "US"])])]:
-        n = x.work_id.nunique()
-        for name, vs in vendors.items():
-            k = x[x.vendor.isin(vs)].work_id.nunique()
-            rows.append({"group": g, "vendor": name, "k": k, "n": n, "share": k / n})
-    return pd.DataFrame(rows)
-
-
 def vendor_home(t: Tables) -> pd.Series:
     """The country most often printed next to a vendor's name."""
     d = t.q("select vendor, lc, count(*) k from u where vendor is not null and lc is not null group by 1,2")
@@ -271,26 +260,6 @@ def vendor_home(t: Tables) -> pd.Series:
     top = d.sort_values(["k", "lc"], ascending=[False, True]).drop_duplicates("vendor").set_index("vendor")
     ok = (tot[top.index] >= HOME_MIN) & (top.k / tot[top.index] >= HOME_SHARE)
     return top[ok].lc
-
-
-def home_preference(t: Tables, home: pd.Series, countries: list, extractor: str = None) -> pd.DataFrame:
-    """Share of a country's vendor mentions that go to domestic vendors, there and elsewhere (paper x class x vendor)."""
-    d = t.q("select c, vendor, fc from cv where fc is not null" + (f" and extractor = '{extractor}'" if extractor else ""))
-    d["hq"] = d.vendor.map(home)
-    cover = d.hq.notna().mean()
-    d = d[d.hq.notna()]
-    rows = []
-    for x in countries:
-        d["dom"] = d.hq == x
-        g = d.groupby([d.fc == x, "c"]).dom.agg(["sum", "size"]).rename(columns={"sum": "k", "size": "n"})
-        h, a = g.loc[True].reset_index(), g.loc[False].reset_index()
-        adj_home, expected = mix_adjusted_share(h, a)
-        top = d[(d.fc == x) & d.dom].vendor.value_counts().head(3).index.tolist()
-        rows.append({"country": x, "n": int(h.n.sum()), "home": h.k.sum() / h.n.sum(), "away": a.k.sum() / a.n.sum(),
-                     "adj_home": adj_home, "expected": expected, "multiple": adj_home / expected, "top": top})
-    out = pd.DataFrame(rows)
-    out.attrs["cover"] = cover
-    return out
 
 
 def vendor_choices(t: Tables, home: pd.Series, classes: list = None) -> pd.DataFrame:
@@ -313,6 +282,36 @@ def maker_split(d: pd.DataFrame) -> pd.DataFrame:
     out = k.div(k.sum(axis=1), axis=0)
     out["jp_vs_us"] = k.JP / (k.JP + k.US)
     return out
+
+
+def vendor_reach(d: pd.DataFrame, countries: list) -> pd.DataFrame:
+    """Share of each author country's vendor mentions by the vendors' home country; one row per author country, in the order given."""
+    k = pd.crosstab(d.fc, d.home).reindex(countries)
+    return k.div(k.sum(axis=1), axis=0)
+
+
+def home_share(d: pd.DataFrame, min_world: int = 50, min_home: int = 100) -> pd.DataFrame:
+    """For one instrument class: each country's vendors' share of vendor mentions worldwide and in that country's own papers (with 95% CI).
+
+    Leaves out countries whose vendors have fewer than min_world mentions, or whose papers have fewer than min_home."""
+    world, rows = d.home.value_counts(), []
+    for c, k in world[world >= min_world].items():
+        at_home = d.home[d.fc == c]
+        if len(at_home) >= min_home:
+            lo, hi = wilson((at_home == c).sum(), len(at_home))
+            rows.append({"country": c, "world": k / len(d), "home": (at_home == c).mean(), "lo": lo, "hi": hi, "n": len(at_home)})
+    out = pd.DataFrame(rows, columns=["country", "world", "home", "lo", "hi", "n"]).set_index("country")
+    return out.assign(ratio=out.home / out.world)
+
+
+def home_share_by_class(d: pd.DataFrame, min_class: int = 2000) -> pd.DataFrame:
+    """home_share for every class with min_class vendor mentions and at least two countries, with "spread": the HHI of the vendors' home countries."""
+    out = []
+    for c, x in d.groupby("c"):
+        h = home_share(x) if len(x) >= min_class else []
+        if len(h) >= 2:
+            out.append(h.reset_index().assign(c=c, spread=hhi(x.home.value_counts(normalize=True))))
+    return pd.concat(out, ignore_index=True)
 
 
 def split_variants(d: pd.DataFrame, n_fields: int = 5) -> dict:

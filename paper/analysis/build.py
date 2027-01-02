@@ -229,29 +229,27 @@ def main() -> None:
     uv, usjp = far[far.c == "UV-Vis spectrophotometer"], C.us_japan_classes(far)
     split, var = C.maker_split(uv), C.split_variants(uv)
     europe = C.maker_split(uv[uv.region == "EMEA"].assign(region=lambda x: np.where(x.fc.isin(EUROPE), "Europe", "rest"))).jp_vs_us
-    F.regions(split, FIG)
+    top10 = t.q("select fc, count(*) k from p where fc is not null group by 1 order by k desc, fc limit 10").fc.tolist()
+    uvd = d[d.c == "UV-Vis spectrophotometer"]
+    reach = [C.vendor_reach(x, top10) for x in [uvd] + [uvd[uvd.extractor == e] for e in (C.HAIKU, C.LUNA)]]
+    F.vendor_maps(reach[0], FIG)
     both = d[d.c == "UV-Vis spectrophotometer"].home.isin(["US", "JP"]).mean()
     N.pct("uvBoth", both, 0); N.pct("uvJapEurope", europe["Europe"], 0); N.pct("uvJapRestEmea", europe["rest"], 0)
     for r_, z in {"APAC": "Ap", "EMEA": "Em"}.items():
         N.pct(f"uvUS{z}", split.US[r_], 0); N.pct(f"uvJP{z}", split.JP[r_], 0); N.pct(f"uvJap{z}", split.jp_vs_us[r_], 0)
         N.int(f"nUv{z}", uv[uv.region == r_].work_id.nunique())
     N.int("nUsJp", len(usjp)); N.int("nUsJpSplit", usjp.split.sum())
-    alt = vh.copy(); alt["Bruker"] = "US"
 
-    s = C.class_vendor_by_group(t, "sequencer", {"Illumina": ["Illumina"], "MGI": ["MGI"]}).set_index(["group", "vendor"]).share
-    for grp, z in [("CN", "CN"), ("US", "US"), ("elsewhere", "Else")]:
-        N.pct(f"mgi{z}", s[(grp, "MGI")]); N.pct(f"illumina{z}", s[(grp, "Illumina")], 0)
-
-    # home preference
-    hp = C.home_preference(t, vh, ["US", "JP", "DE", "CN", "GB", "CH", "KR", "FR", "IT"])
-    F.home(hp, FIG)
-    hpx = [C.home_preference(t, vh, hp.country.tolist(), e) for e in (C.HAIKU, C.LUNA)]
-    N.int("nHomeVendors", len(vh)); N.pct("homeCover", hp.attrs["cover"], 0)
-    hi_ = hp.set_index("country")
-    for z in ["US", "JP", "DE", "CN", "KR"]:
-        N.pct(f"home{z}", hi_.adj_home[z], 0 if z not in ("KR", "CN") else 1); N.pct(f"away{z}", hi_.expected[z], 0 if z not in ("KR", "CN") else 1); N.dec(f"mult{z}", hi_.multiple[z], 1)
-    ha = C.home_preference(t, alt, ["US", "DE"]).set_index("country")
-    N.dec("multUSalt", ha.multiple["US"], 1); N.dec("multDEalt", ha.multiple["DE"], 1)
+    # home preference, in the class whose vendors are spread most evenly over countries
+    us = d[d.c == "ultrasound scanner"]
+    hs = C.home_share(us)
+    F.home(hs, FIG)
+    hsx = [C.home_share(us[us.extractor == e], 1, 1).loc[hs.index] for e in (C.HAIKU, C.LUNA)]
+    hc = C.home_share_by_class(d)
+    N.int("nHomeClasses", hc.c.nunique()); N.int("nHomePairs", len(hc)); N.int("nHomeAbove", (hc.home > hc.world).sum())
+    N.int("nHomeVendors", len(vh)); N.pct("homeCover", len(d) / t.one("select count(*) from cv where fc is not null"), 0)
+    for z in ["JP", "IT", "CN"]:
+        N.pct(f"echoHome{z}", hs.home[z], 0); N.pct(f"echoWorld{z}", hs.world[z], 0)
 
     N.write(GEN / "numbers.tex")
     check_claims({
@@ -271,7 +269,14 @@ def main() -> None:
         "UV-Vis: APAC leans more Japanese than EMEA in every sample": all(v.jp_vs_us["APAC"] > v.jp_vs_us["EMEA"] for v in var.values()),
         "UV-Vis: Europe leans American, the rest of EMEA Japanese": europe["Europe"] < 0.45 and europe["rest"] > 0.55,
         "Japanese makers do better in APAC than in EMEA in most classes, but not all": 0.55 < usjp.split.mean() < 0.9,
-        "All nine countries favor domestic vendors, under each extractor": (hp.multiple > 1).all() and all((x.multiple > 1).all() for x in hpx),
+        "UV-Vis: of the ten largest countries, US vendors lead in the US, UK, Germany and Italy, and Japanese vendors in the rest, under each extractor":
+            set(top10) == {"US", "GB", "DE", "IT", "JP", "CN", "IN", "ID", "TR", "BR"}
+            and all((x.idxmax(axis=1) == ["US" if c in ("US", "GB", "DE", "IT") else "JP" for c in top10]).all() for x in reach),
+        "Ultrasound scanners: the class whose vendors are spread most evenly over countries": hc.loc[hc.spread.idxmin(), "c"] == "ultrasound scanner",
+        "Ultrasound scanners: the seven countries of the home preference figure": sorted(hs.index) == ["CN", "DE", "IT", "JP", "KR", "NL", "US"],
+        "Ultrasound scanners: domestic vendors do better at home in all seven, beyond sampling error, and under each extractor":
+            (hs.lo > hs.world).all() and all((x.home > x.world).all() for x in hsx),
+        "Domestic vendors do better at home in nine of ten cases over all classes": (hc.home > hc.world).mean() > 0.9,
         "Chemistry comes second under both extractors": all(fx[e].sort_values().index[-2] == "Chemistry" for e in fx.columns),
     })
     print(len(N), "numbers written")

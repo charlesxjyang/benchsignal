@@ -63,13 +63,3 @@ def share_table(df: pd.DataFrame, by: str = "vendor") -> pd.DataFrame:
     out = pairs.groupby(by).size().rename("papers").sort_values(ascending=False).to_frame()
     out["share"], out["n"] = out.papers / n, n
     return out
-
-
-def mix_adjusted_share(home: pd.DataFrame, away: pd.DataFrame, min_away: int = 30) -> Tuple[float, float]:
-    """Share at home, and the share expected if the home country bought its own mix of instrument classes (`c`) but
-    chose vendors as everyone else does. Frames have c, k (domestic-vendor papers), n (all vendor papers); classes with
-    fewer than min_away observations elsewhere are dropped from both."""
-    d = home.merge(away, on="c", suffixes=("_h", "_a"))
-    d = d[d.n_a >= min_away]
-    w = d.n_h / d.n_h.sum()
-    return float(d.k_h.sum() / d.n_h.sum()), float((w * d.k_a / d.n_a).sum())

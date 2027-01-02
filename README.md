@@ -130,4 +130,5 @@ python -m pytest tests
 
 The dataset and the code are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/): free to use,
 change and share with credit, but not for commercial purposes. The full text is in [`LICENSE`](LICENSE). OpenAlex
-metadata is CC0, and each quoted paper keeps its own license.
+metadata is CC0, and each quoted paper keeps its own license. The country outlines in `paper/analysis/world/` have their own
+license, which is in that folder.
