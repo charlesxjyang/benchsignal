@@ -183,15 +183,15 @@ def vendor_maps(reach, out: Path) -> None:
 
 def home(d, out: Path, top: int = 62) -> None:
     """One instrument class: domestic vendors' share at home against their global share, on even axes; the dashed line marks equal shares."""
-    fig, ax = plt.subplots(figsize=(4.5, 4.5))
+    fig, ax = plt.subplots(figsize=(5.0, 5.0))
     ax.plot([0, top], [0, top], color=INK2, lw=1, ls=(0, (6, 4)), zorder=1)
     ax.annotate("Same share at home as globally", (0.66 * top, 0.66 * top), xytext=(2, -3), textcoords="offset points", rotation=45, rotation_mode="anchor",
                 ha="center", va="top", fontsize=7.2, color=INK2)
     ax.scatter(100 * d.world, 100 * d.home, s=36, color=BLUE, edgecolor="white", lw=0.7, zorder=3)
-    place = {"US": (-7, 0, "right"), "NL": (0, 11, "center"), "CN": (7, 11, "center"), "IT": (-5, 11, "left"), "KR": (-17, -11, "left"), "DE": (-10, 14, "left")}
+    place = {"US": (-7, 0, "right"), "NL": (0, 11, "center"), "CN": (7, 0, "left"), "IT": (-5, 11, "left"), "KR": (-18, -15, "left"), "DE": (-10, 14, "left")}
     for c, r in d.iterrows():
         dx, dy, ha = place.get(c, (7, 0, "left"))
-        ax.annotate(f"{NAME[c]}{chr(10) if c == 'DE' else ' '}{r.ratio:.1f}×", (100 * r.world, 100 * r.home), xytext=(dx, dy), textcoords="offset points", ha=ha, va="center",
+        ax.annotate(f"{NAME[c]}{chr(10) if c in ('CN', 'DE', 'KR') else ' '}{r.ratio:.1f}×", (100 * r.world, 100 * r.home), xytext=(dx, dy), textcoords="offset points", ha=ha, va="center",
                     fontsize=7.5, path_effects=[withStroke(linewidth=2.5, foreground="white")], zorder=4)
     ticks = range(0, top + 1, 10)
     ax.set_xticks(ticks, [f"{v}%" for v in ticks])
