@@ -142,18 +142,9 @@ def main() -> None:
     # extractor effect
     b = C.extractor_balance(t).set_index("extractor")
     H, L = b.loc[C.HAIKU], b.loc[C.LUNA]
-    rows = [("Papers", f"{int(H.papers):,}", f"{int(L.papers):,}")]
-    for k, lab in [("cn", "First author in China (\\%)"), ("us", "First author in the U.S. (\\%)"), ("pmc", "Full text from PMC (\\%)"), ("medicine", "Field is Medicine (\\%)")]:
-        rows.append((lab, f"{100*H[k]:.1f}", f"{100*L[k]:.1f}"))
-    rows.append("\\midrule")
-    rows += [("Labeled as a review (\\%)", f"{100*H.review:.1f}", f"{100*L.review:.1f}"), ("Papers using an instrument (\\%)", f"{100*H.any_used:.1f}", f"{100*L.any_used:.1f}"),
-             ("Used items per paper", f"{H.used:.2f}", f"{L.used:.2f}"), ("\\quad of which naming a vendor", f"{H.named_items:.2f}", f"{L.named_items:.2f}")]
-    table(GEN / "extractors.tex", "lrr", " & {Haiku} & {Luna}", [r if isinstance(r, str) else " & ".join(r) for r in rows])
-    N.int("nHaiku", H.papers); N.int("nLuna", L.papers); N.dec("usedHaiku", H.used); N.dec("usedLuna", L.used)
+    read = t.q("select extractor, count(*) n from p group by 1").set_index("extractor").n
+    N.int("nHaiku", read[C.HAIKU]); N.int("nLuna", read[C.LUNA]); N.int("nLunaRefused", t.one(f"select count(*) from p where {C.REFUSED}"))
     N.pct("lunaMore", L.used / H.used - 1, 0); N.pct("lunaMoreNamed", L.named_items / H.named_items - 1, 0)
-    lf, lc = C.luna_share(t, "field"), C.luna_share(t, "fc")
-    N.pct("lunaUS", lc["US"], 0); N.pct("lunaCN", lc["CN"], 0); N.pct("lunaFieldMin", lf.min(), 0); N.pct("lunaFieldMax", lf.max(), 0)
-    N["lunaFieldMinName"], N["lunaFieldMaxName"] = esc(lf.idxmin()), esc(lf.idxmax())
     prev, sh = C.extractor_prevalence(t), C.extractor_shares(t)
     ad = sh["diff"].abs()
     N.int("nPairs", len(sh)); N.int("nPairClasses", sh.c.nunique()); N.dec("diffMedian", 100 * ad.median(), 1); N.dec("diffHigh", 100 * ad.quantile(.95), 1)
@@ -277,6 +268,8 @@ def main() -> None:
         "Ultrasound scanners: domestic vendors do better at home in all seven, beyond sampling error, and under each extractor":
             (hs.lo > hs.world).all() and all((x.home > x.world).all() for x in hsx),
         "Domestic vendors do better at home in nine of ten cases over all classes": (hc.home > hc.world).mean() > 0.9,
+        "The papers compared between the extractors are alike: same shares of China, the U.S., PMC and Medicine, to within a point":
+            (H[["cn", "us", "pmc", "medicine"]] - L[["cn", "us", "pmc", "medicine"]]).abs().max() < 0.01,
         "Chemistry comes second under both extractors": all(fx[e].sort_values().index[-2] == "Chemistry" for e in fx.columns),
     })
     print(len(N), "numbers written")

@@ -18,6 +18,7 @@ PRODUCT_NAMED = ("bioanalyzer", "extracellular flux analyzer")  # classes that a
 COMPUTING = ("GPU", "computer", "workstation", "server", "microcontroller", "smartphone", "tablet", "tablet computer", "laptop", "CPU",
              "single-board computer", "desktop computer", "personal computer", "laptop computer", "high-performance computing cluster")
 FIRST_LUNA = 68  # in the first draw Haiku read shards 0-67 and Luna the rest; Luna read all of the later draws
+REFUSED = f"draw = 'first' and shard < {FIRST_LUNA} and extractor = '{LUNA}'"  # Haiku refused these papers, and Luna read them
 MIN_CLASS = 1000       # vendor-naming papers a class needs before its concentration is reported
 HOME_MIN, HOME_SHARE = 20, 0.4
 LIFE_SCIENCES = ("Medicine", "Biochemistry, Genetics and Molecular Biology", "Immunology and Microbiology", "Neuroscience", "Veterinary",
@@ -109,15 +110,10 @@ def simple_counts(t: Tables, col: str) -> pd.DataFrame:
 # ------------------------------------------------------------------ extractor effect
 
 def extractor_balance(t: Tables) -> pd.DataFrame:
-    return t.q("""with v as (select work_id, count(vendor) nv, count(*) k from us group by 1)
-        select extractor, count(*) papers, avg(nu) used, avg((nu>0)::int) any_used, avg(coalesce(nv,0)) named_items, sum(nv)*1.0/sum(k) named,
-        avg((fc='CN')::int) cn, avg((fc='US')::int) us, avg((source='pmc')::int) pmc, avg((field='Medicine')::int) medicine,
-        avg((document_type='review')::int) review from ps left join v using (work_id) group by 1 order by 1""")
-
-
-def luna_share(t: Tables, col: str, min_papers: int = 5000) -> pd.Series:
-    """Share of each group's papers that Luna read. Groups differ because the later draws, all read by Luna, are spread unevenly."""
-    return t.q(f"select {col} k, avg((extractor='{LUNA}')::int) s from p where {col} is not null group by 1 having count(*) >= {min_papers}").set_index("k").s
+    """Used items per paper under each extractor, and the make-up of the papers each was given."""
+    return t.q("""with v as (select work_id, count(vendor) nv from us group by 1)
+        select extractor, avg(nu) used, avg(coalesce(nv,0)) named_items, avg((fc='CN')::int) cn, avg((fc='US')::int) us,
+        avg((source='pmc')::int) pmc, avg((field='Medicine')::int) medicine from ps left join v using (work_id) group by 1 order by 1""")
 
 
 def extractor_prevalence(t: Tables, top: int = 30) -> pd.DataFrame:
